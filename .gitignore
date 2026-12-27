@@ -1,0 +1,10 @@
+*.log
+*.tmp
+*.zip
+
+
+node_modules/
+.env
+.next/
+.next/*
+/apps/web/.next

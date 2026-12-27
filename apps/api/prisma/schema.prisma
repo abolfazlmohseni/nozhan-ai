@@ -1,0 +1,2672 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  firstName            String?
+  lastName             String?
+  phone                String                  @unique
+  email                String?                 @unique
+  isActive             Boolean                 @default(true)
+  createdAt            DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime                @updatedAt @db.Timestamptz(3)
+  deletedAt            DateTime?               @db.Timestamptz(3)
+  phoneVerifiedAt      DateTime?               @db.Timestamptz(3)
+  companyMemberships   CompanyMember[]
+  staffMember          StaffMember?
+  createdRoles         Role[]
+  assignedStaffRoles   StaffRoleAssignment[]
+  assignedCompanyRoles CompanyRoleAssignment[]
+  sessions             UserSession[]
+  otpChallenges        OtpChallenge[]
+  trustedDevices       TrustedDevice[]
+  securityTokens       SecurityToken[]
+  auditLogs            AuditLog[]
+  contractVersionsCreated ServicePlanContractVersion[]
+  customerContracts CustomerContract[]
+  terminatedContracts CustomerContract[] @relation("ContractTerminatedBy")
+  projectsCreated Project[] @relation("ProjectCreatedBy")
+  sitesCreated Site[] @relation("SiteCreatedBy")
+  projectSitesCreated ProjectSite[] @relation("ProjectSiteCreatedBy")
+  billingProfilesCreated CompanyBillingProfile[] @relation("BillingProfileCreatedBy")
+  billingProfilesRepresented CompanyBillingProfile[] @relation("BillingProfileRepresentative")
+  billingProfilesReviewed CompanyBillingProfile[] @relation("BillingProfileReviewedBy")
+  formDefinitionsCreated FormDefinition[] @relation("FormDefinitionCreatedBy")
+  formSubmissionsSubmitted ProjectFormSubmission[] @relation("FormSubmissionSubmittedBy")
+  formSubmissionsReviewed ProjectFormSubmission[] @relation("FormSubmissionReviewedBy")
+  invoicesCreated Invoice[] @relation("InvoiceCreatedBy")
+  invoicesVoided Invoice[] @relation("InvoiceVoidedBy")
+  ledgerEntriesApproved LedgerEntry[] @relation("LedgerEntryApprovedBy")
+  expensesApproved ProjectExpense[] @relation("ProjectExpenseApprovedBy")
+  subscriptionsCreated ServiceSubscription[] @relation("SubscriptionCreatedBy")
+  storageBackendsCreated StorageBackend[] @relation("StorageBackendCreatedBy")
+  storageRulesUpdated StorageRoutingRule[] @relation("StorageRuleUpdatedBy")
+  mediaAssetsUploaded MediaAsset[] @relation("MediaAssetUploadedBy")
+  projectsClientAccepted Project[] @relation("ProjectClientAcceptedBy")
+  projectCapabilitiesGranted ProjectCapability[] @relation("ProjectCapabilityGrantedBy")
+  tutorialsCreated Tutorial[] @relation("TutorialCreatedBy")
+  tutorialProgress TutorialProgress[]
+  paymentMethodsCreated PaymentMethodConfig[] @relation("PaymentMethodCreatedBy")
+  offlinePaymentsSubmitted OfflinePaymentRequest[] @relation("OfflinePaymentSubmittedBy")
+  offlinePaymentsReviewed OfflinePaymentRequest[] @relation("OfflinePaymentReviewedBy")
+  revisionRequestsRequested ProjectRevisionRequest[] @relation("RevisionRequestedBy")
+  revisionRequestsHandled ProjectRevisionRequest[] @relation("RevisionHandledBy")
+  contractSettingsUpdated ContractSettingsProfile[] @relation("ContractSettingsUpdatedBy")
+  documentLocalesUpdated DocumentLocaleConfig[] @relation("DocumentLocaleUpdatedBy")
+  auditRetentionUpdated AuditRetentionPolicy[] @relation("AuditRetentionUpdatedBy")
+  auditArchivesCreated AuditLogArchive[] @relation("AuditArchiveCreatedBy")
+  phoneChangeRequests PhoneChangeRequest[] @relation("PhoneChangeUser")
+  phoneChangeReviews PhoneChangeRequest[] @relation("PhoneChangeReviewer")
+  contractParamsCreated ContractCustomParameter[] @relation("ContractParamCreatedBy")
+  deliverySettingsUpdated DeliverySettings[] @relation("DeliverySettingsUpdatedBy")
+  clientRequestsCreated ProjectClientRequest[] @relation("ClientRequestCreatedBy")
+  clientRequestsResponded ProjectClientRequest[] @relation("ClientRequestRespondedBy")
+  clientRequestsResolved ProjectClientRequest[] @relation("ClientRequestResolvedBy")
+  assignedProjectRoles ProjectRoleAssignment[] @relation("ProjectRoleAssignedBy")
+  customPackagesAsCustomer CustomPackage[] @relation("CustomPackageCustomer")
+  customPackagesCreated CustomPackage[] @relation("CustomPackageCreatedBy")
+  customPackagesConfigured CustomPackage[] @relation("CustomPackageConfiguredBy")
+  staffAssignmentsCreated ProjectStaffAssignment[] @relation("StaffAssignmentCreatedBy")
+  companyStaffAssignmentsCreated CompanyStaffAssignment[] @relation("CompanyStaffAssignmentCreatedBy")
+  projectTasksAssigned ProjectTask[] @relation("ProjectTaskAssignedBy")
+  projectTaskReports ProjectTaskReport[]
+  notifications Notification[]
+  pushSubscriptions PushSubscription[]
+  ticketsCreated SupportTicket[] @relation("TicketCreatedBy")
+  ticketMessages SupportTicketMessage[]
+  ticketTransfersPerformed TicketTransferLog[] @relation("TicketTransferActor")
+  ticketRechargesRequested TicketQuotaRecharge[] @relation("TicketRechargeRequestedBy")
+  memberDepartmentAccessGranted CompanyMemberDepartmentAccess[] @relation("MemberDeptAccessGrantedBy")
+  articlesAuthored Article[] @relation("ArticleAuthor")
+
+  @@map("users")
+}
+
+enum CustomerType {
+  INDIVIDUAL
+  ORGANIZATION
+}
+
+enum KycStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+model Company {
+  id           String          @id @default(uuid()) @db.Uuid
+  name         String
+  customerType CustomerType    @default(INDIVIDUAL)
+  industry     String?         @db.VarChar(100)
+  isActive     Boolean         @default(true)
+  createdAt    DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime        @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime?       @db.Timestamptz(3)
+  members      CompanyMember[]
+  roles        Role[]
+  projects     Project[]
+  sites        Site[]
+  billingProfiles CompanyBillingProfile[]
+  invoices     Invoice[]
+  walletAccount WalletAccount?
+  ledgerEntries LedgerEntry[]
+  expenses     ProjectExpense[]
+  subscriptions ServiceSubscription[]
+  mediaAssets  MediaAsset[]
+  projectCapabilities ProjectCapability[]
+  tutorialProgress TutorialProgress[]
+  offlinePaymentRequests OfflinePaymentRequest[]
+  projectRevisionRequests ProjectRevisionRequest[]
+  projectClientRequests ProjectClientRequest[]
+  customPackages CustomPackage[]
+  staffAssignments ProjectStaffAssignment[]
+  companyStaffAssignments CompanyStaffAssignment[]
+  projectTasks ProjectTask[]
+  supportTickets SupportTicket[]
+  ticketRecharges TicketQuotaRecharge[]
+  memberDepartmentAccess CompanyMemberDepartmentAccess[]
+
+  @@map("companies")
+}
+
+model CompanyBillingProfile {
+  id                   String       @id @default(uuid()) @db.Uuid
+  companyId            String       @db.Uuid
+  version              Int
+  isCurrent            Boolean      @default(true)
+  customerType         CustomerType
+  legalFullName        String       @db.VarChar(200)
+  nationalId           String?      @db.VarChar(20)
+  companyNationalId    String?      @db.VarChar(20)
+  registrationNo       String?      @db.VarChar(50)
+  economicCode         String?      @db.VarChar(50)
+  postalCode           String?      @db.VarChar(20)
+  address              String?      @db.VarChar(1000)
+  representativeName   String?      @db.VarChar(150)
+  representativeRole   String?      @db.VarChar(100)
+  representativePhone  String?      @db.VarChar(20)
+  representativeUserId String?      @db.Uuid
+  kycStatus            KycStatus    @default(PENDING)
+  kycReviewedById      String?      @db.Uuid
+  kycReviewedAt        DateTime?    @db.Timestamptz(3)
+  kycNote              String?      @db.VarChar(500)
+  createdById          String       @db.Uuid
+  createdAt            DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime     @updatedAt @db.Timestamptz(3)
+
+  company        Company            @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy      User               @relation("BillingProfileCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  representative User?              @relation("BillingProfileRepresentative", fields: [representativeUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  kycReviewedBy  User?              @relation("BillingProfileReviewedBy", fields: [kycReviewedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contracts      CustomerContract[]
+
+  @@unique([companyId, version])
+  @@index([companyId, isCurrent])
+  @@map("company_billing_profiles")
+}
+
+model CompanyMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  companyId String   @db.Uuid
+  isActive  Boolean  @default(true)
+  restrictTicketDepartments Boolean @default(false)
+  authzVersion BigInt @default(1)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  user    User                    @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  company Company                 @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  roles   CompanyRoleAssignment[]
+  projectMemberships ProjectMember[]
+  ticketDepartmentAccess CompanyMemberDepartmentAccess[]
+
+  @@unique([id, companyId])
+  @@unique([userId, companyId])
+  @@index([companyId])
+  @@map("company_members")
+}
+
+model StaffMember {
+  id                String                @id @default(uuid()) @db.Uuid
+  userId            String                @unique @db.Uuid
+  employeeCode      String                @unique
+  specialty         String?               @db.VarChar(100)
+  supervisorStaffId String?               @db.Uuid
+  isActive          Boolean               @default(true)
+  hiredAt           DateTime              @db.Timestamptz(3)
+  terminatedAt      DateTime?             @db.Timestamptz(3)
+  createdAt         DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime              @updatedAt @db.Timestamptz(3)
+  deletedAt         DateTime?             @db.Timestamptz(3)
+  roles             StaffRoleAssignment[]
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  supervisor        StaffMember?          @relation("StaffHierarchy", fields: [supervisorStaffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subordinates      StaffMember[]         @relation("StaffHierarchy")
+  projectAssignments ProjectStaffAssignment[] @relation("StaffProjectAssignments")
+  companyAssignments CompanyStaffAssignment[] @relation("StaffCompanyAssignments")
+  supervisedAssignments ProjectStaffAssignment[] @relation("StaffAssignmentSupervisor")
+  assignedTasks     ProjectTask[]         @relation("TaskAssignee")
+  reviewedTasks     ProjectTask[]         @relation("TaskReviewer")
+  assignedTickets   SupportTicket[]       @relation("TicketAssignedStaff")
+  claimedTickets    SupportTicket[]       @relation("TicketClaimedStaff")
+  managedDepartments TicketDepartment[]   @relation("DepartmentManager")
+  ticketTransfersFrom TicketTransferLog[] @relation("TicketTransferFrom")
+  ticketTransfersTo TicketTransferLog[]   @relation("TicketTransferTo")
+
+  @@map("staff_members")
+}
+
+enum RoleScope {
+  SYSTEM
+  COMPANY
+  PROJECT
+}
+
+enum PermissionAudience {
+  ADMIN
+  CUSTOMER
+}
+
+model Role {
+  id                 String                  @id @default(uuid()) @db.Uuid
+  name               String                  @db.VarChar(100)
+  code               String                  @db.VarChar(100)
+  description        String?
+  scope              RoleScope
+  isDefault          Boolean                 @default(false)
+  isProtected        Boolean                 @default(false)
+  isActive           Boolean                 @default(true)
+  createdAt          DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?               @db.Timestamptz(3)
+  companyId          String?                 @db.Uuid
+  projectId          String?                 @db.Uuid
+  createdById        String?                 @db.Uuid
+  company            Company?                @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project            Project?                @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  createdBy          User?                   @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  permissions        RolePermission[]
+  staffAssignments   StaffRoleAssignment[]
+  companyAssignments CompanyRoleAssignment[]
+  projectAssignments ProjectRoleAssignment[]
+  @@unique([id, companyId, projectId, scope])
+  @@unique([id, companyId, scope])
+  @@unique([id, projectId, scope])
+  @@unique([id, scope])
+  @@unique([companyId, scope, code])
+  @@unique([projectId, code])
+  @@index([scope])
+  @@index([createdById])
+  @@map("roles")
+}
+
+model Permission {
+  id          String           @id @default(uuid()) @db.Uuid
+  name        String           @db.VarChar(100)
+  code        String           @unique @db.VarChar(150)
+  description String?
+  scope       RoleScope
+  audience    PermissionAudience @default(ADMIN)
+  moduleKey   String             @default("core") @db.VarChar(100)
+  isSensitive Boolean          @default(false)
+  isDelegable Boolean          @default(false)
+  isActive    Boolean          @default(true)
+  createdAt   DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime         @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime?        @db.Timestamptz(3)
+  roles       RolePermission[]
+
+  @@unique([id, scope])
+  @@index([scope])
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String    @db.Uuid
+  permissionId String    @db.Uuid
+  scope        RoleScope
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  role       Role       @relation(fields: [roleId, scope], references: [id, scope], onDelete: Cascade, onUpdate: Restrict)
+  permission Permission @relation(fields: [permissionId, scope], references: [id, scope], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId, scope])
+  @@map("role_permissions")
+}
+
+model StaffRoleAssignment {
+  staffMemberId String    @db.Uuid
+  roleId        String    @db.Uuid
+  assignedById  String?   @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt     DateTime? @db.Timestamptz(3)
+  scope RoleScope @default(SYSTEM)
+  staffMember StaffMember @relation(fields: [staffMemberId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  role Role @relation(fields: [roleId, scope], references: [id, scope], onDelete: Restrict, onUpdate: Restrict)
+  assignedBy  User?       @relation(fields: [assignedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([staffMemberId, roleId])
+  @@index([roleId, scope])
+  @@index([assignedById])
+  @@map("staff_role_assignments")
+}
+
+model CompanyRoleAssignment {
+  companyMemberId String    @db.Uuid
+  companyId       String    @db.Uuid
+  roleId          String    @db.Uuid
+  assignedById    String?   @db.Uuid
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt       DateTime? @db.Timestamptz(3)
+  scope RoleScope @default(COMPANY)
+  companyMember CompanyMember @relation(fields: [companyMemberId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  role Role @relation(fields: [roleId, companyId, scope], references: [id, companyId, scope], onDelete: Restrict, onUpdate: Restrict)
+  assignedBy    User?         @relation(fields: [assignedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([companyMemberId, roleId])
+  @@index([roleId, companyId, scope])
+  @@index([companyId])
+  @@index([assignedById])
+  @@map("company_role_assignments")
+}
+
+model Project {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @db.Uuid
+  name      String   @db.VarChar(150)
+  code      String   @db.VarChar(100)
+  industry  String?  @db.VarChar(100)
+  status    String   @default("ACTIVE") @db.VarChar(30)
+  version   Int      @default(1)
+  clientAcceptedAt     DateTime? @db.Timestamptz(3)
+  clientAcceptedById   String?   @db.Uuid
+  clientAcceptanceNote String?   @db.VarChar(1000)
+  deliveryStage        ProjectDeliveryStage @default(ONBOARDING)
+  stageBeforeWait      ProjectDeliveryStage?
+  workStartedAt        DateTime? @db.Timestamptz(3)
+  clientDeliveryDays   Int?
+  internalDeliveryDays Int?
+  clientDueAt          DateTime? @db.Timestamptz(3)
+  internalDueAt        DateTime? @db.Timestamptz(3)
+  timerPausedAt        DateTime? @db.Timestamptz(3)
+  totalPausedSeconds   BigInt    @default(0)
+  deliveredAt          DateTime? @db.Timestamptz(3)
+  deliveryRound        Int       @default(0)
+  additionalRevisionsGranted Int @default(0)
+  createdById String @db.Uuid
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+  deletedAt DateTime? @db.Timestamptz(3)
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User @relation("ProjectCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  clientAcceptedBy User? @relation("ProjectClientAcceptedBy", fields: [clientAcceptedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  members ProjectMember[]
+  roles Role[]
+  customerContracts CustomerContract[]
+  projectSites ProjectSite[]
+  formSubmissions ProjectFormSubmission[]
+  invoices Invoice[]
+  expenses ProjectExpense[]
+  subscriptions ServiceSubscription[]
+  mediaAssets MediaAsset[]
+  capabilities ProjectCapability[]
+  tutorialProgress TutorialProgress[]
+  offlinePaymentRequests OfflinePaymentRequest[]
+  revisionRequests ProjectRevisionRequest[]
+  clientRequests ProjectClientRequest[]
+  customPackages CustomPackage[]
+  staffAssignments ProjectStaffAssignment[]
+  tasks ProjectTask[]
+  supportTickets SupportTicket[]
+  ticketRecharges TicketQuotaRecharge[]
+
+  @@unique([id, companyId])
+  @@unique([companyId, code])
+  @@index([companyId, status, deletedAt])
+  @@map("projects")
+}
+
+model ProjectMember {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  companyId String   @db.Uuid
+  projectId String   @db.Uuid
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  companyMember CompanyMember @relation(fields: [userId, companyId], references: [userId, companyId], onDelete: Restrict, onUpdate: Restrict)
+  project Project @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  roles ProjectRoleAssignment[]
+
+  @@unique([userId, projectId])
+  @@unique([id, projectId, companyId])
+  @@index([companyId, projectId, isActive])
+  @@map("project_members")
+}
+
+model ProjectRoleAssignment {
+  projectMemberId String @db.Uuid
+  projectId       String @db.Uuid
+  companyId       String @db.Uuid
+  roleId          String @db.Uuid
+  assignedById    String? @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+  expiresAt       DateTime? @db.Timestamptz(3)
+  scope           RoleScope @default(PROJECT)
+
+  projectMember ProjectMember @relation(fields: [projectMemberId, projectId, companyId], references: [id, projectId, companyId], onDelete: Restrict, onUpdate: Restrict)
+  role Role @relation(fields: [roleId, projectId, scope], references: [id, projectId, scope], onDelete: Restrict, onUpdate: Restrict)
+  assignedBy User? @relation("ProjectRoleAssignedBy", fields: [assignedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([projectMemberId, roleId])
+  @@index([roleId, projectId, scope])
+  @@index([assignedById])
+  @@map("project_role_assignments")
+}
+
+model UserSession {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @db.Uuid
+  tokenHash       String    @unique @db.VarChar(64)
+  ipAddress       String?   @db.Inet
+  userAgent       String?
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt      DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt       DateTime  @db.Timestamptz(3)
+  revokedAt       DateTime? @db.Timestamptz(3)
+  revokedReason   String?
+  authenticatedAt DateTime  @default(now()) @db.Timestamptz(3)
+  trustedDeviceId String?   @db.Uuid
+  activeCompanyId String?   @db.Uuid
+  activeProjectId String?   @db.Uuid
+
+  stepUpGrants  StepUpGrant[]
+  auditLogs     AuditLog[]
+  trustedDevice TrustedDevice? @relation(fields: [trustedDeviceId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  otpChallenges OtpChallenge[]
+
+  @@unique([id, userId])
+  @@index([trustedDeviceId, userId])
+  @@map("user_sessions")
+}
+
+enum OtpPurpose {
+  REGISTER
+  LOGIN
+  VERIFY_PHONE
+  CHANGE_PHONE
+  STEP_UP
+}
+
+model OtpChallenge {
+  id            String     @id @default(uuid()) @db.Uuid
+  userId        String?    @db.Uuid
+  sessionId String? @db.Uuid
+  action String? @db.VarChar(150)
+  resourceType String? @db.VarChar(100)
+  resourceId String? @db.VarChar(150)
+  phone         String     @db.VarChar(20)
+  codeHash      String     @db.VarChar(64)
+  purpose       OtpPurpose
+  attempts      Int        @default(0)
+  maxAttempts   Int        @default(5)
+  ipAddress     String?    @db.Inet
+  userAgent     String?
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  expiresAt     DateTime   @db.Timestamptz(3)
+  consumedAt    DateTime?  @db.Timestamptz(3)
+  invalidatedAt DateTime?  @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  session UserSession? @relation(fields: [sessionId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+  stepUpGrants StepUpGrant[]
+
+  @@unique([id, sessionId, userId, action, resourceType, resourceId], map: "otp_grant_binding_key")
+  @@index([sessionId, userId])
+  @@index([ipAddress, createdAt])
+  @@index([phone, purpose, createdAt])
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("otp_challenges")
+}
+
+model TrustedDevice {
+  id         String    @id @default(uuid()) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique @db.VarChar(64)
+  name       String?   @db.VarChar(150)
+  userAgent  String?
+  ipAddress  String?   @db.Inet
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastSeenAt DateTime  @default(now()) @db.Timestamptz(3)
+  trustedAt  DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt  DateTime  @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  sessions UserSession[]
+
+  @@unique([id, userId])
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("trusted_devices")
+}
+
+model SecurityToken {
+  id            String        @id @default(uuid()) @db.Uuid
+  userId        String        @db.Uuid
+  name          String        @db.VarChar(100)
+  tokenHash     String        @unique @db.VarChar(64)
+  tokenPrefix   String        @db.VarChar(12)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  lastUsedAt    DateTime?     @db.Timestamptz(3)
+  expiresAt     DateTime?     @db.Timestamptz(3)
+  revokedAt     DateTime?     @db.Timestamptz(3)
+  revokedReason String?
+  stepUpGrants  StepUpGrant[]
+  user          User          @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([id, userId])
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("security_tokens")
+}
+
+enum StepUpMethod {
+  SMS_OTP
+  SECURITY_TOKEN
+}
+
+model StepUpGrant {
+  id              String       @id @default(uuid()) @db.Uuid
+  userId String @db.Uuid
+  otpChallengeId String? @db.Uuid
+  sessionId       String       @db.Uuid
+  securityTokenId String?      @db.Uuid
+  method          StepUpMethod
+  action          String       @db.VarChar(150)
+  resourceType    String       @db.VarChar(100)
+  resourceId      String       @db.VarChar(150)
+  createdAt       DateTime     @default(now()) @db.Timestamptz(3)
+  expiresAt       DateTime     @db.Timestamptz(3)
+  revokedAt       DateTime?    @db.Timestamptz(3)
+
+  session UserSession @relation(fields: [sessionId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  securityToken SecurityToken? @relation(fields: [securityTokenId, userId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  otpChallenge OtpChallenge? @relation(fields: [otpChallengeId, sessionId, userId, action, resourceType, resourceId], references: [id, sessionId, userId, action, resourceType, resourceId], onDelete: Restrict, onUpdate: Restrict, map: "step_up_otp_binding_fkey")
+
+  @@index([sessionId, action, resourceType, resourceId])
+  @@index([otpChallengeId])
+  @@index([securityTokenId, userId])
+  @@index([expiresAt])
+  @@map("step_up_grants")
+}
+
+enum AuditStatus {
+  SUCCESS
+  FAILURE
+  DENIED
+}
+
+enum AuditSource {
+  WEB
+  API
+  WORKER
+  BOT
+  SYSTEM
+}
+
+model AuditLog {
+  id        String  @id @default(uuid()) @db.Uuid
+  actorId   String? @db.Uuid
+  sessionId String? @db.Uuid
+  requestId String? @db.VarChar(100)
+
+  action       String  @db.VarChar(150)
+  resourceType String? @db.VarChar(100)
+  resourceId   String? @db.VarChar(150)
+
+  source AuditSource
+  status AuditStatus
+
+  ipAddress String? @db.Inet
+  userAgent String?
+
+  oldValues Json?
+  newValues Json?
+  metadata  Json?
+
+  errorCode String?  @db.VarChar(100)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  session UserSession? @relation(fields: [sessionId, actorId], references: [id, userId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([actorId, createdAt])
+  @@index([sessionId])
+  @@index([action, createdAt])
+  @@index([resourceType, resourceId, createdAt])
+  @@index([status, createdAt])
+  @@index([requestId])
+  @@index([ipAddress, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+
+
+
+enum SmsProviderType {
+  IPPANEL
+  MOCK
+}
+
+enum SmsPatternStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  UNKNOWN
+}
+
+enum SmsDeliveryStatus {
+  PENDING
+  PROCESSING
+  ACCEPTED
+  DELIVERED
+  FAILED
+  UNKNOWN
+  CANCELLED
+  SIMULATED
+}
+
+
+
+model SmsSender {
+  id          String          @id @default(uuid()) @db.Uuid
+  provider    SmsProviderType @default(IPPANEL)
+  phoneNumber String          @db.VarChar(32)
+  title       String?         @db.VarChar(150)
+  isActive    Boolean         @default(true)
+  isAvailable Boolean         @default(false)
+
+  syncedAt    DateTime?       @db.Timestamptz(3)
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+
+  eventBindings SmsEventBinding[]
+
+  @@unique([id, provider])
+  @@unique([provider, phoneNumber])
+  @@index([provider, isActive, isAvailable])
+  @@map("sms_senders")
+}
+
+
+
+model SmsPattern {
+  id             String           @id @default(uuid()) @db.Uuid
+  provider       SmsProviderType  @default(IPPANEL)
+  patternCode    String           @db.VarChar(100)
+  title          String?          @db.VarChar(150)
+  content        String           @db.Text
+  status         SmsPatternStatus @default(UNKNOWN)
+  providerStatus String?          @db.VarChar(100)
+  isActive       Boolean          @default(true)
+  isAvailable    Boolean          @default(false)
+
+  syncedAt       DateTime?        @db.Timestamptz(3)
+  createdAt      DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime         @updatedAt @db.Timestamptz(3)
+
+  variables      SmsPatternVariable[]
+  eventBindings  SmsEventBinding[]
+
+  @@unique([id, provider])
+  @@unique([provider, patternCode])
+  @@index([provider, status, isActive])
+  @@map("sms_patterns")
+}
+
+
+
+model SmsPatternVariable {
+  id           String     @id @default(uuid()) @db.Uuid
+  patternId    String     @db.Uuid
+  name         String     @db.VarChar(100)
+  dataType     String?    @db.VarChar(50)
+  maxLength    Int?
+  isRequired   Boolean    @default(true)
+
+  createdAt    DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime   @updatedAt @db.Timestamptz(3)
+
+  pattern      SmsPattern @relation(fields: [patternId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([patternId, name])
+  @@map("sms_pattern_variables")
+}
+model SmsEventBinding {
+  id              String          @id @default(uuid()) @db.Uuid
+  eventKey        String          @unique @db.VarChar(150)
+  provider        SmsProviderType @default(IPPANEL)
+  senderId        String          @db.Uuid
+  patternId       String          @db.Uuid
+  variableMapping Json
+  isActive        Boolean         @default(false)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
+
+  sender  SmsSender  @relation(fields: [senderId, provider], references: [id, provider], onDelete: Restrict, onUpdate: Restrict)
+  pattern SmsPattern @relation(fields: [patternId, provider], references: [id, provider], onDelete: Restrict, onUpdate: Restrict)
+  logs    SmsLog[]
+
+  @@index([senderId, provider])
+  @@index([patternId, provider])
+  @@map("sms_event_bindings")
+}
+
+model SmsLog {
+  id                String            @id @default(uuid()) @db.Uuid
+  eventBindingId    String            @db.Uuid
+  eventKey          String            @db.VarChar(150)
+  provider          SmsProviderType
+  senderNumber      String            @db.VarChar(32)
+  patternCode       String            @db.VarChar(100)
+  recipientMasked   String            @db.VarChar(32)
+  status            SmsDeliveryStatus @default(PENDING)
+  providerMessageId String?           @db.VarChar(150)
+  errorCode         String?           @db.VarChar(100)
+  requestId         String?           @db.VarChar(100)
+  createdAt         DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime          @updatedAt @db.Timestamptz(3)
+  acceptedAt        DateTime?         @db.Timestamptz(3)
+  deliveredAt       DateTime?         @db.Timestamptz(3)
+
+  eventBinding SmsEventBinding @relation(fields: [eventBindingId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([provider, providerMessageId])
+  @@index([eventBindingId, createdAt])
+  @@index([eventKey, createdAt])
+  @@index([status, createdAt])
+  @@index([requestId])
+  @@map("sms_logs")
+}
+
+model PublicContent {
+  id          String   @id @default(uuid()) @db.Uuid
+  key         String   @unique @db.VarChar(100)
+  payload     Json
+  isPublished Boolean  @default(false)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  publishedAt DateTime? @db.Timestamptz(3)
+
+  @@map("public_content")
+}
+
+model PageSettings {
+  id          String   @id @default(uuid()) @db.Uuid
+  pageKey     String   @unique @db.VarChar(150)
+  settings    Json     @default("{}")
+  isPublished Boolean  @default(false)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  publishedAt DateTime? @db.Timestamptz(3)
+
+  @@map("page_settings")
+}
+
+model PublicQuoteRequest {
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String   @db.VarChar(150)
+  phone             String   @db.VarChar(20)
+  email             String?  @db.VarChar(254)
+  configuration     Json
+  servicePlanId     String?  @db.Uuid
+  subtotal          BigInt?
+  discount          BigInt?
+  total             BigInt?
+  currency          String?  @db.VarChar(10)
+  estimatedDays     Int?
+  status            String   @default("NEW") @db.VarChar(30)
+  createdAt         DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime @updatedAt @db.Timestamptz(3)
+
+  servicePlan ServicePlan? @relation(fields: [servicePlanId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([status, createdAt])
+  @@index([phone, createdAt])
+  @@map("public_quote_requests")
+}
+
+enum ServicePlanBillingType {
+  FIXED
+  FROM
+  CUSTOM
+}
+
+model Service {
+  id            String        @id @default(uuid()) @db.Uuid
+  slug          String        @unique @db.VarChar(150)
+  title         String        @db.VarChar(150)
+  summary       String        @db.VarChar(500)
+  description   String        @db.Text
+  icon          String?       @db.VarChar(100)
+  imageUrl      String?       @db.VarChar(2048)
+  features      Json          @default("[]")
+  sortOrder     Int           @default(0)
+  isFeatured    Boolean       @default(false)
+  isPublished   Boolean       @default(false)
+  createdAt     DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime      @updatedAt @db.Timestamptz(3)
+  deletedAt     DateTime?     @db.Timestamptz(3)
+  plans         ServicePlan[]
+  categories    ServiceCategory[]
+  capabilities  FeatureCapability[]
+  customPackages CustomPackage[]
+  formDefinitions FormDefinition[]
+
+  @@index([isPublished, deletedAt, sortOrder])
+  @@map("services")
+}
+
+model ServiceCategory {
+  id          String    @id @default(uuid()) @db.Uuid
+  serviceId   String    @db.Uuid
+  slug        String    @db.VarChar(150)
+  title       String    @db.VarChar(150)
+  description String?   @db.VarChar(500)
+  sortOrder   Int       @default(0)
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  service        Service         @relation(fields: [serviceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  plans          ServicePlan[]
+  customPackages CustomPackage[]
+
+  @@unique([serviceId, slug])
+  @@index([serviceId, isPublished, deletedAt, sortOrder])
+  @@map("service_categories")
+}
+
+model ServicePlan {
+  id            String                  @id @default(uuid()) @db.Uuid
+  serviceId     String                  @db.Uuid
+  categoryId    String?                 @db.Uuid
+  slug          String                  @db.VarChar(150)
+  name          String                  @db.VarChar(150)
+  description   String?                 @db.VarChar(500)
+  billingType   ServicePlanBillingType  @default(FIXED)
+  price         BigInt?
+  currency      String                  @default("IRR") @db.VarChar(10)
+  deliveryDays  Int?
+  revisions     Int?
+  supportDurationMonths  Int     @default(6)
+  monthlyTicketLimit     Int?
+  ticketRechargePrice    BigInt  @default(0)
+  ticketRechargePackSize Int     @default(5)
+  features      Json                    @default("[]")
+  isFeatured    Boolean                 @default(false)
+  isPublished   Boolean                 @default(false)
+  sortOrder     Int                     @default(0)
+  currentContractVersion Int?
+  createdAt     DateTime                @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime                @updatedAt @db.Timestamptz(3)
+  deletedAt     DateTime?               @db.Timestamptz(3)
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category ServiceCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contractVersions ServicePlanContractVersion[] @relation("ServicePlanContractVersions")
+  currentContract ServicePlanContractVersion? @relation("CurrentServicePlanContract", fields: [id, currentContractVersion], references: [servicePlanId, version], onDelete: Restrict, onUpdate: Restrict)
+  paymentMilestones ServicePlanPaymentMilestone[]
+  quoteRequests PublicQuoteRequest[]
+  customerContracts CustomerContract[]
+  subscriptions ServiceSubscription[]
+  capabilities ServicePlanCapability[]
+  customPackages CustomPackage[]
+
+  @@unique([serviceId, slug])
+  @@index([serviceId, isPublished, deletedAt, sortOrder])
+  @@index([categoryId])
+  @@map("service_plans")
+}
+
+model ServicePlanContractVersion {
+  id           String   @id @default(uuid()) @db.Uuid
+  servicePlanId String  @db.Uuid
+  version      Int
+  title        String   @db.VarChar(200)
+  locale       String   @default("fa") @db.VarChar(16)
+  body         String   @db.Text
+  placeholders Json     @default("[]")
+  contentHash  String?  @db.Char(64)
+  createdById  String   @db.Uuid
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+  publishedAt  DateTime? @db.Timestamptz(3)
+
+  servicePlan ServicePlan @relation("ServicePlanContractVersions", fields: [servicePlanId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  currentForPlans ServicePlan[] @relation("CurrentServicePlanContract")
+  customerContracts CustomerContract[]
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([servicePlanId, version])
+  @@unique([servicePlanId, id])
+  @@index([servicePlanId, publishedAt, version])
+  @@map("service_plan_contract_versions")
+}
+
+model ServicePlanPaymentMilestone {
+  id          String   @id @default(uuid()) @db.Uuid
+  servicePlanId String @db.Uuid
+  code        String   @db.VarChar(100)
+  title       String   @db.VarChar(150)
+  description String?  @db.VarChar(1000)
+  percentage  Int
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  servicePlan ServicePlan @relation(fields: [servicePlanId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([servicePlanId, code])
+  @@index([servicePlanId, isActive, deletedAt, sortOrder])
+  @@map("service_plan_payment_milestones")
+}
+
+model CustomerContract {
+  id                 String   @id @default(uuid()) @db.Uuid
+  contractNo         String?  @unique @db.VarChar(40)
+  customerUserId     String   @db.Uuid
+  servicePlanId      String   @db.Uuid
+  projectId          String?  @db.Uuid
+  addendumOfId       String?  @db.Uuid
+  billingProfileId   String?  @db.Uuid
+  contractVersionId  String   @db.Uuid
+  customerName       String   @db.VarChar(150)
+  customerPhone      String   @db.VarChar(20)
+  customerEmail      String?  @db.VarChar(254)
+  title              String   @db.VarChar(200)
+  locale             String   @default("fa") @db.VarChar(16)
+  bodySnapshot       String   @db.Text
+  planSnapshot       Json
+  billingProfileSnapshot Json?
+  requiresOfficialTaxInvoice Boolean @default(false)
+  sellerProfileType  CustomerType @default(INDIVIDUAL)
+  sellerProfileSnapshot Json?
+  customParameterValues Json   @default("{}")
+  paymentSchedule    Json
+  subtotalAmount     BigInt?
+  taxRateBps         Int      @default(0)
+  taxAmount          BigInt   @default(0)
+  totalAmount        BigInt
+  currency           String   @db.VarChar(10)
+  status             String   @default("AWAITING_SIGNATURE") @db.VarChar(30)
+  signedAt           DateTime? @db.Timestamptz(3)
+  signatureName      String?  @db.VarChar(150)
+  signatureIp        String?  @db.Inet
+  pdfStorageKey      String?  @db.VarChar(500)
+  pdfHash            String?  @db.Char(64)
+  terminatedAt       DateTime? @db.Timestamptz(3)
+  terminatedById     String?  @db.Uuid
+  terminationReason  String?  @db.VarChar(1000)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime @updatedAt @db.Timestamptz(3)
+
+  servicePlan ServicePlan @relation(fields: [servicePlanId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  billingProfile CompanyBillingProfile? @relation(fields: [billingProfileId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  addendumOf CustomerContract? @relation("ContractAddenda", fields: [addendumOfId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  addenda CustomerContract[] @relation("ContractAddenda")
+  customer User @relation(fields: [customerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  terminatedBy User? @relation("ContractTerminatedBy", fields: [terminatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contractVersion ServicePlanContractVersion @relation(fields: [servicePlanId, contractVersionId], references: [servicePlanId, id], onDelete: Restrict, onUpdate: Restrict)
+  payments CustomerContractPayment[]
+  invoices Invoice[]
+  customPackage CustomPackage?
+
+  @@index([customerPhone, createdAt])
+  @@index([status, createdAt])
+  @@index([projectId, createdAt])
+  @@map("customer_contracts")
+}
+
+model CustomerContractPayment {
+  id             String   @id @default(uuid()) @db.Uuid
+  contractId     String   @db.Uuid
+  milestoneCode  String   @db.VarChar(100)
+  title          String   @db.VarChar(150)
+  amount         BigInt
+  currency       String   @db.VarChar(10)
+  status         String   @default("PENDING") @db.VarChar(30)
+  gateway        String   @default("ZIBAL") @db.VarChar(30)
+  trackId        BigInt?  @unique
+  refNumber      BigInt?
+  createdAt      DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(3)
+  paidAt         DateTime? @db.Timestamptz(3)
+
+  contract CustomerContract @relation(fields: [contractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  offlinePaymentRequests OfflinePaymentRequest[]
+
+  @@unique([contractId, milestoneCode])
+  @@index([contractId, status])
+  @@map("customer_contract_payments")
+}
+
+enum SiteEnvironment {
+  PRODUCTION
+  STAGING
+}
+
+enum SiteStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+  MIGRATED
+}
+
+model Site {
+  id          String          @id @default(uuid()) @db.Uuid
+  companyId   String          @db.Uuid
+  domainAscii String          @db.VarChar(253)
+  siteUrl     String          @db.VarChar(500)
+  environment SiteEnvironment @default(PRODUCTION)
+  status      SiteStatus      @default(PENDING)
+  createdById String          @db.Uuid
+  createdAt   DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime        @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime?       @db.Timestamptz(3)
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy    User          @relation("SiteCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  projectLinks ProjectSite[]
+  subscriptions ServiceSubscription[]
+
+  @@unique([id, companyId])
+  @@unique([companyId, domainAscii, environment])
+  @@index([companyId, status, deletedAt])
+  @@map("sites")
+}
+
+model ProjectSite {
+  projectId   String   @db.Uuid
+  siteId      String   @db.Uuid
+  companyId   String   @db.Uuid
+  createdById String   @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  project   Project @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  site      Site    @relation(fields: [siteId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  createdBy User    @relation("ProjectSiteCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([projectId, siteId])
+  @@index([siteId, companyId])
+  @@map("project_sites")
+}
+
+model OutboxEvent {
+  id            String    @id @default(uuid()) @db.Uuid
+  aggregateType String    @db.VarChar(100)
+  aggregateId   String    @db.VarChar(150)
+  eventType     String    @db.VarChar(150)
+  payload       Json
+  dedupeKey     String?   @unique @db.VarChar(200)
+  status        String    @default("PENDING") @db.VarChar(30)
+  attempts      Int       @default(0)
+  availableAt   DateTime  @default(now()) @db.Timestamptz(3)
+  publishedAt   DateTime? @db.Timestamptz(3)
+  lastError     String?   @db.VarChar(500)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+
+  @@index([status, availableAt])
+  @@index([aggregateType, aggregateId])
+  @@map("outbox_events")
+}
+
+enum FormSubmissionStatus {
+  DRAFT
+  SUBMITTED
+  NEEDS_FIX
+  ACCEPTED
+}
+
+model FormDefinition {
+  id            String    @id @default(uuid()) @db.Uuid
+  code          String    @db.VarChar(100)
+  version       Int
+  title         String    @db.VarChar(200)
+  description   String?   @db.VarChar(1000)
+  customerTypes Json      @default("[]")
+  industries    Json      @default("[]")
+  serviceId     String?   @db.Uuid
+  fields        Json      @default("[]")
+  isPublished   Boolean   @default(false)
+  publishedAt   DateTime? @db.Timestamptz(3)
+  isActive      Boolean   @default(true)
+  createdById   String    @db.Uuid
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt     DateTime  @updatedAt @db.Timestamptz(3)
+
+  service     Service?                @relation(fields: [serviceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   User                    @relation("FormDefinitionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  submissions ProjectFormSubmission[]
+
+  @@unique([code, version])
+  @@index([isPublished, isActive, code])
+  @@index([serviceId])
+  @@map("form_definitions")
+}
+
+model ProjectFormSubmission {
+  id               String               @id @default(uuid()) @db.Uuid
+  projectId        String               @db.Uuid
+  companyId        String               @db.Uuid
+  formDefinitionId String               @db.Uuid
+  status           FormSubmissionStatus @default(DRAFT)
+  values           Json                 @default("{}")
+  submittedById    String?              @db.Uuid
+  submittedAt      DateTime?            @db.Timestamptz(3)
+  reviewerId       String?              @db.Uuid
+  reviewedAt       DateTime?            @db.Timestamptz(3)
+  reviewNote       String?              @db.VarChar(1000)
+  createdAt        DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @db.Timestamptz(3)
+
+  project        Project        @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  formDefinition FormDefinition @relation(fields: [formDefinitionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  submittedBy    User?          @relation("FormSubmissionSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewer       User?          @relation("FormSubmissionReviewedBy", fields: [reviewerId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([projectId, formDefinitionId])
+  @@index([companyId, projectId, status])
+  @@index([status, submittedAt])
+  @@map("project_form_submissions")
+}
+
+enum InvoiceStatus {
+  DRAFT
+  ISSUED
+  PARTIAL
+  PAID
+  VOID
+  OVERDUE
+}
+
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+enum LedgerSourceType {
+  WALLET_TOPUP
+  INVOICE_PAYMENT
+  REFUND
+  ADJUSTMENT
+}
+
+enum ExpenseCategory {
+  STAFF
+  HOSTING
+  TEMPLATE
+  LICENSE
+  COMMISSION
+  OTHER
+}
+
+enum BillingPeriod {
+  MONTHLY
+  QUARTERLY
+  SEMI_ANNUAL
+  ANNUAL
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  GRACE
+  SUSPENDED
+  CANCELLED
+}
+
+model Invoice {
+  id                     String        @id @default(uuid()) @db.Uuid
+  invoiceNo              String        @unique @db.VarChar(40)
+  companyId              String        @db.Uuid
+  projectId              String?       @db.Uuid
+  contractId             String?       @db.Uuid
+  subscriptionId         String?       @db.Uuid
+  billingPeriodKey       String?       @db.VarChar(30)
+  locale                 String        @default("fa") @db.VarChar(16)
+  sellerProfileType      CustomerType  @default(INDIVIDUAL)
+  sellerProfileSnapshot  Json?
+  billingProfileSnapshot Json?
+  status                 InvoiceStatus @default(DRAFT)
+  subtotal               BigInt
+  discount               BigInt        @default(0)
+  taxAmount              BigInt        @default(0)
+  totalAmount            BigInt
+  paidAmount             BigInt        @default(0)
+  currency               String        @default("IRR") @db.VarChar(10)
+  dueAt                  DateTime?     @db.Timestamptz(3)
+  issuedAt               DateTime?     @db.Timestamptz(3)
+  paidAt                 DateTime?     @db.Timestamptz(3)
+  voidedAt               DateTime?     @db.Timestamptz(3)
+  voidedById             String?       @db.Uuid
+  voidReason             String?       @db.VarChar(1000)
+  taxRegistryId          String?       @db.VarChar(100)
+  receiptAssetRef        String?       @db.VarChar(500)
+  pdfStorageKey          String?       @db.VarChar(500)
+  pdfHash                String?       @db.Char(64)
+  createdById            String        @db.Uuid
+  createdAt              DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime      @updatedAt @db.Timestamptz(3)
+
+  company       Company              @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project       Project?             @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  contract      CustomerContract?    @relation(fields: [contractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  subscription  ServiceSubscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy     User                 @relation("InvoiceCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  voidedBy      User?                @relation("InvoiceVoidedBy", fields: [voidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  lines         InvoiceLine[]
+  ledgerEntries LedgerEntry[]
+  offlinePaymentRequests OfflinePaymentRequest[]
+  revisionRequest ProjectRevisionRequest?
+  customPackage CustomPackage?
+  ticketQuotaRecharge TicketQuotaRecharge?
+
+  @@unique([subscriptionId, billingPeriodKey])
+  @@index([companyId, status, createdAt])
+  @@index([projectId, companyId])
+  @@index([dueAt, status])
+  @@map("invoices")
+}
+
+model InvoiceLine {
+  id          String   @id @default(uuid()) @db.Uuid
+  invoiceId   String   @db.Uuid
+  description String   @db.VarChar(300)
+  qty         Int
+  unitPrice   BigInt
+  discount    BigInt   @default(0)
+  taxRateBps  Int      @default(0)
+  lineTotal   BigInt
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([invoiceId, sortOrder])
+  @@map("invoice_lines")
+}
+
+model WalletAccount {
+  id        String   @id @default(uuid()) @db.Uuid
+  companyId String   @unique @db.Uuid
+  currency  String   @default("IRR") @db.VarChar(10)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @db.Timestamptz(3)
+
+  company Company       @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  entries LedgerEntry[]
+
+  @@map("wallet_accounts")
+}
+
+model LedgerEntry {
+  id             String           @id @default(uuid()) @db.Uuid
+  accountId      String           @db.Uuid
+  companyId      String           @db.Uuid
+  direction      LedgerDirection
+  amount         BigInt
+  currency       String           @default("IRR") @db.VarChar(10)
+  sourceType     LedgerSourceType
+  sourceId       String           @db.VarChar(150)
+  idempotencyKey String           @unique @db.VarChar(200)
+  invoiceId      String?          @db.Uuid
+  projectId      String?          @db.Uuid
+  notes          String?          @db.VarChar(1000)
+  approvedById   String           @db.Uuid
+  bookedAt       DateTime         @default(now()) @db.Timestamptz(3)
+
+  account    WalletAccount @relation(fields: [accountId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  company    Company       @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoice    Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  approvedBy User          @relation("LedgerEntryApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([accountId, bookedAt])
+  @@index([companyId, bookedAt])
+  @@index([invoiceId])
+  @@map("ledger_entries")
+}
+
+model ProjectExpense {
+  id           String          @id @default(uuid()) @db.Uuid
+  companyId    String          @db.Uuid
+  projectId    String          @db.Uuid
+  category     ExpenseCategory
+  title        String          @db.VarChar(200)
+  amount       BigInt
+  currency     String          @default("IRR") @db.VarChar(10)
+  receiptRef   String?         @db.VarChar(500)
+  notes        String?         @db.VarChar(1000)
+  approvedById String          @db.Uuid
+  bookedAt     DateTime        @default(now()) @db.Timestamptz(3)
+
+  company    Company @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project    Project @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  approvedBy User    @relation("ProjectExpenseApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([projectId, companyId, category])
+  @@index([bookedAt])
+  @@map("project_expenses")
+}
+
+model ServiceSubscription {
+  id                 String             @id @default(uuid()) @db.Uuid
+  companyId          String             @db.Uuid
+  projectId          String?            @db.Uuid
+  siteId             String?            @db.Uuid
+  servicePlanId      String?            @db.Uuid
+  title              String             @db.VarChar(200)
+  billingPeriod      BillingPeriod
+  price              BigInt
+  currency           String             @default("IRR") @db.VarChar(10)
+  graceDays          Int                @default(7)
+  status             SubscriptionStatus @default(ACTIVE)
+  startsAt           DateTime           @db.Timestamptz(3)
+  currentPeriodStart DateTime           @db.Timestamptz(3)
+  currentPeriodEnd   DateTime           @db.Timestamptz(3)
+  suspendedAt        DateTime?          @db.Timestamptz(3)
+  cancelledAt        DateTime?          @db.Timestamptz(3)
+  autoSuspendExempt  Boolean            @default(false)
+  createdById        String             @db.Uuid
+  createdAt          DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime           @updatedAt @db.Timestamptz(3)
+
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project     Project?     @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  site        Site?        @relation(fields: [siteId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  servicePlan ServicePlan? @relation(fields: [servicePlanId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   User         @relation("SubscriptionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoices    Invoice[]
+
+  @@index([companyId, status])
+  @@index([currentPeriodEnd, status])
+  @@map("service_subscriptions")
+}
+
+// ---------------------------------------------------------------------------
+// Custom Multi-Backend Media & Storage Engine
+// ---------------------------------------------------------------------------
+
+enum StorageDriverType {
+  LOCAL_SERVER
+  S3_COMPATIBLE
+  DOWNLOAD_HOST_HTTP
+  DOWNLOAD_HOST_FTP
+  DOWNLOAD_HOST_SFTP
+}
+
+enum AssetCategory {
+  KYC_IDENTITY
+  CONTRACT_DOCUMENT
+  FINANCIAL_RECEIPT
+  ARTICLE_MEDIA
+  PUBLIC_SITE_MEDIA
+  TRAINING_MEDIA
+  PROJECT_ONBOARDING
+  TICKET_ATTACHMENT
+  SOFTWARE_ARTIFACT
+  GENERAL
+}
+
+enum StorageReplicationMode {
+  SINGLE
+  MULTI_SELECTED
+  ALL_ACTIVE
+}
+
+enum MediaOptimizationMode {
+  NONE
+  LOSSLESS
+  HIGH_QUALITY
+}
+
+enum AssetVisibility {
+  PRIVATE
+  PUBLIC
+}
+
+enum MediaKind {
+  IMAGE
+  VIDEO
+  DOCUMENT
+  AUDIO
+  ARCHIVE
+  OTHER
+}
+
+enum MediaReplicaStatus {
+  SYNCED
+  FAILED
+  DELETED
+}
+
+model StorageBackend {
+  id                   String            @id @default(uuid()) @db.Uuid
+  code                 String            @unique @db.VarChar(80)
+  name                 String            @db.VarChar(150)
+  driverType           StorageDriverType
+  isEnabled            Boolean           @default(true)
+  isDefault            Boolean           @default(false)
+  priority             Int               @default(100)
+  config               Json              @default("{}")
+  encryptedCredentials String?           @db.Text
+  lastHealthStatus     String?           @db.VarChar(30)
+  lastHealthCheckedAt  DateTime?         @db.Timestamptz(3)
+  lastHealthError      String?           @db.VarChar(500)
+  createdById          String?           @db.Uuid
+  createdAt            DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt            DateTime?         @db.Timestamptz(3)
+
+  createdBy       User?                @relation("StorageBackendCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  primaryForRules StorageRoutingRule[] @relation("RoutingRulePrimaryBackend")
+  replicas        MediaAssetReplica[]
+
+  @@index([isEnabled, deletedAt, priority])
+  @@map("storage_backends")
+}
+
+model StorageRoutingRule {
+  id                       String                 @id @default(uuid()) @db.Uuid
+  category                 AssetCategory          @unique
+  label                    String                 @db.VarChar(150)
+  replicationMode          StorageReplicationMode @default(SINGLE)
+  primaryBackendId         String?                @db.Uuid
+  targetBackendIds         Json                   @default("[]")
+  visibility               AssetVisibility        @default(PRIVATE)
+  optimizationMode         MediaOptimizationMode  @default(HIGH_QUALITY)
+  legalImmutable           Boolean                @default(false)
+  rejectDuplicateImages    Boolean                @default(true)
+  rejectDuplicateVideos    Boolean                @default(true)
+  rejectDuplicateDocuments Boolean                @default(false)
+  maxFileSizeBytes         BigInt                 @default(52428800)
+  allowedMimeTypes         Json                   @default("[]")
+  updatedById              String?                @db.Uuid
+  createdAt                DateTime               @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime               @updatedAt @db.Timestamptz(3)
+
+  primaryBackend StorageBackend? @relation("RoutingRulePrimaryBackend", fields: [primaryBackendId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy      User?           @relation("StorageRuleUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("storage_routing_rules")
+}
+
+model MediaAsset {
+  id                  String                @id @default(uuid()) @db.Uuid
+  storageKey          String                @unique @db.VarChar(255)
+  category            AssetCategory
+  visibility          AssetVisibility       @default(PRIVATE)
+  mediaKind           MediaKind
+  originalFileName    String                @db.VarChar(255)
+  detectedMimeType    String                @db.VarChar(120)
+  originalMimeType    String                @db.VarChar(120)
+  originalSizeBytes   BigInt
+  storedSizeBytes     BigInt
+  savedBytes          BigInt                @default(0)
+  originalSha256      String                @db.Char(64)
+  storedSha256        String                @db.Char(64)
+  optimizationMode    MediaOptimizationMode @default(NONE)
+  optimizationApplied Boolean               @default(false)
+  optimizationSummary Json?
+  width               Int?
+  height              Int?
+  companyId           String?               @db.Uuid
+  projectId           String?               @db.Uuid
+  uploadedById        String                @db.Uuid
+  legalHold           Boolean               @default(false)
+  retentionUntil      DateTime?             @db.Timestamptz(3)
+  createdAt           DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime              @updatedAt @db.Timestamptz(3)
+  deletedAt           DateTime?             @db.Timestamptz(3)
+
+  company    Company?            @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project    Project?            @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  uploadedBy User                @relation("MediaAssetUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  replicas   MediaAssetReplica[]
+  tutorialVideos Tutorial[] @relation("TutorialVideoAsset")
+  tutorialAttachments Tutorial[] @relation("TutorialAttachmentAsset")
+  offlinePaymentReceipts OfflinePaymentRequest[] @relation("OfflinePaymentReceiptAsset")
+  contractSellerSignatures ContractSettingsProfile[] @relation("ContractSellerSignatureAsset")
+  contractSellerStamps ContractSettingsProfile[] @relation("ContractSellerStampAsset")
+  contractSellerLogos ContractSettingsProfile[] @relation("ContractSellerLogoAsset")
+  localeRegularFonts DocumentLocaleConfig[] @relation("DocumentLocaleRegularFont")
+  localeBoldFonts DocumentLocaleConfig[] @relation("DocumentLocaleBoldFont")
+  articleCovers Article[] @relation("ArticleCoverAsset")
+
+  @@index([originalSha256, mediaKind, deletedAt])
+  @@index([storedSha256, mediaKind, deletedAt])
+  @@index([category, deletedAt, createdAt])
+  @@index([companyId, category, deletedAt, createdAt])
+  @@index([projectId, companyId])
+  @@map("media_assets")
+}
+
+model MediaAssetReplica {
+  id             String             @id @default(uuid()) @db.Uuid
+  assetId        String             @db.Uuid
+  backendId      String             @db.Uuid
+  remoteKey      String             @db.VarChar(300)
+  publicUrl      String?            @db.VarChar(2048)
+  status         MediaReplicaStatus @default(SYNCED)
+  sizeBytes      BigInt
+  checksumSha256 String             @db.Char(64)
+  errorMessage   String?            @db.VarChar(500)
+  syncedAt       DateTime?          @db.Timestamptz(3)
+  createdAt      DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime           @updatedAt @db.Timestamptz(3)
+
+  asset   MediaAsset     @relation(fields: [assetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  backend StorageBackend @relation(fields: [backendId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([assetId, backendId])
+  @@index([backendId, status])
+  @@map("media_asset_replicas")
+}
+
+// ---------------------------------------------------------------------------
+// Plan Capabilities, Custom Project Features & Entitlement-Based Academy
+// ---------------------------------------------------------------------------
+
+enum TutorialMatchMode {
+  ANY
+  ALL
+}
+
+enum TutorialContentType {
+  VIDEO
+  ARTICLE
+  PDF
+  AUDIO
+}
+
+enum CapabilitySourceType {
+  PLAN
+  CUSTOM
+}
+
+model FeatureCapability {
+  id                          String   @id @default(uuid()) @db.Uuid
+  serviceId                   String?  @db.Uuid
+  code                        String   @unique @db.VarChar(100)
+  name                        String   @db.VarChar(150)
+  description                 String?  @db.VarChar(500)
+  moduleGroup                 String   @default("core") @db.VarChar(80)
+  requiresTraining            Boolean  @default(true)
+  unitPrice                   BigInt   @default(0)
+  currency                    String   @default("IRR") @db.VarChar(10)
+  deliveryDaysImpact          Int      @default(0)
+  isSelectableInCustomBuilder Boolean  @default(true)
+  isRequiredInCustomBuilder   Boolean  @default(false)
+  sortOrder                   Int      @default(0)
+  isCustom                    Boolean  @default(false)
+  isActive                    Boolean  @default(true)
+  createdAt                   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt                   DateTime @updatedAt @db.Timestamptz(3)
+
+  service            Service?                @relation(fields: [serviceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  planLinks          ServicePlanCapability[]
+  projectLinks       ProjectCapability[]
+  tutorialLinks      TutorialCapability[]
+  customPackageItems CustomPackageItem[]
+
+  @@index([moduleGroup, isActive])
+  @@index([serviceId, isActive, sortOrder])
+  @@index([requiresTraining, isActive])
+  @@map("feature_capabilities")
+}
+
+// ---------------------------------------------------------------------------
+// Custom Package Builder & Admin-Assisted Custom Deal Provisioning
+// ---------------------------------------------------------------------------
+
+enum CustomPackageOrigin {
+  CUSTOMER_BUILDER
+  ADMIN_ASSISTED
+}
+
+enum CustomPackageStatus {
+  DRAFT
+  PENDING_ADMIN_SETUP
+  READY_FOR_CUSTOMER
+  CONTRACT_CREATED
+  ACCEPTED
+  CANCELLED
+}
+
+model CustomPackage {
+  id                         String              @id @default(uuid()) @db.Uuid
+  packageNo                  String              @unique @db.VarChar(40)
+  serviceId                  String              @db.Uuid
+  categoryId                 String?             @db.Uuid
+  companyId                  String?             @db.Uuid
+  projectId                  String?             @db.Uuid
+  customerUserId             String?             @db.Uuid
+  generatedPlanId            String?             @db.Uuid
+  contractId                 String?             @unique @db.Uuid
+  invoiceId                  String?             @unique @db.Uuid
+  origin                     CustomPackageOrigin @default(CUSTOMER_BUILDER)
+  status                     CustomPackageStatus @default(PENDING_ADMIN_SETUP)
+  title                      String              @db.VarChar(200)
+  notes                      String?             @db.Text
+  customerName               String?             @db.VarChar(150)
+  customerPhone              String?             @db.VarChar(20)
+  customerEmail              String?             @db.VarChar(254)
+  subtotalAmount             BigInt              @default(0)
+  discountAmount             BigInt              @default(0)
+  requiresOfficialTaxInvoice Boolean             @default(false)
+  taxRateBps                 Int                 @default(0)
+  taxAmount                  BigInt              @default(0)
+  totalAmount                BigInt              @default(0)
+  currency                   String              @default("IRR") @db.VarChar(10)
+  estimatedDeliveryDays      Int?
+  revisions                  Int?
+  milestones                 Json                @default("[]")
+  createdById                String?             @db.Uuid
+  configuredById             String?             @db.Uuid
+  createdAt                  DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime            @updatedAt @db.Timestamptz(3)
+
+  service       Service           @relation(fields: [serviceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  category      ServiceCategory?  @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  company       Company?          @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project       Project?          @relation(fields: [projectId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  customerUser  User?             @relation("CustomPackageCustomer", fields: [customerUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  generatedPlan ServicePlan?      @relation(fields: [generatedPlanId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contract      CustomerContract? @relation(fields: [contractId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoice       Invoice?          @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy     User?             @relation("CustomPackageCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  configuredBy  User?             @relation("CustomPackageConfiguredBy", fields: [configuredById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  items         CustomPackageItem[]
+
+  @@index([serviceId, status, createdAt])
+  @@index([customerUserId, createdAt])
+  @@index([companyId, createdAt])
+  @@map("custom_packages")
+}
+
+model CustomPackageItem {
+  id                 String   @id @default(uuid()) @db.Uuid
+  customPackageId    String   @db.Uuid
+  capabilityId       String?  @db.Uuid
+  code               String   @db.VarChar(100)
+  title              String   @db.VarChar(150)
+  unitPrice          BigInt   @default(0)
+  quantity           Int      @default(1)
+  lineTotal          BigInt   @default(0)
+  requiresTraining   Boolean  @default(true)
+  deliveryDaysImpact Int      @default(0)
+  sortOrder          Int      @default(0)
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+
+  customPackage CustomPackage      @relation(fields: [customPackageId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  capability    FeatureCapability? @relation(fields: [capabilityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([customPackageId, sortOrder])
+  @@index([capabilityId])
+  @@map("custom_package_items")
+}
+
+model ServicePlanCapability {
+  servicePlanId String   @db.Uuid
+  capabilityId  String   @db.Uuid
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  servicePlan ServicePlan       @relation(fields: [servicePlanId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  capability  FeatureCapability @relation(fields: [capabilityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([servicePlanId, capabilityId])
+  @@index([capabilityId])
+  @@map("service_plan_capabilities")
+}
+
+model ProjectCapability {
+  id           String               @id @default(uuid()) @db.Uuid
+  companyId    String               @db.Uuid
+  projectId    String               @db.Uuid
+  capabilityId String               @db.Uuid
+  source       CapabilitySourceType @default(CUSTOM)
+  notes        String?              @db.VarChar(500)
+  isActive     Boolean              @default(true)
+  grantedById  String?              @db.Uuid
+  createdAt    DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime             @updatedAt @db.Timestamptz(3)
+
+  company    Company           @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project    Project           @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  capability FeatureCapability @relation(fields: [capabilityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  grantedBy  User?             @relation("ProjectCapabilityGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([projectId, capabilityId])
+  @@index([projectId, companyId, isActive])
+  @@index([capabilityId, isActive])
+  @@map("project_capabilities")
+}
+
+model Tutorial {
+  id                String              @id @default(uuid()) @db.Uuid
+  key               String              @unique @db.VarChar(120)
+  title             String              @db.VarChar(200)
+  summary           String?             @db.VarChar(500)
+  body              String?             @db.Text
+  contentType       TutorialContentType @default(VIDEO)
+  videoAssetId      String?             @db.Uuid
+  externalVideoUrl  String?             @db.VarChar(2048)
+  attachmentAssetId String?             @db.Uuid
+  matchMode         TutorialMatchMode   @default(ANY)
+  durationMinutes   Int?
+  sortOrder         Int                 @default(0)
+  isPublished       Boolean             @default(false)
+  publishedAt       DateTime?           @db.Timestamptz(3)
+  createdById       String              @db.Uuid
+  createdAt         DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime            @updatedAt @db.Timestamptz(3)
+  deletedAt         DateTime?           @db.Timestamptz(3)
+
+  videoAsset      MediaAsset?          @relation("TutorialVideoAsset", fields: [videoAssetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  attachmentAsset MediaAsset?          @relation("TutorialAttachmentAsset", fields: [attachmentAssetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdBy       User                 @relation("TutorialCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  capabilities    TutorialCapability[]
+  progressRecords TutorialProgress[]
+
+  @@index([isPublished, deletedAt, sortOrder])
+  @@map("tutorials")
+}
+
+model TutorialCapability {
+  tutorialId   String @db.Uuid
+  capabilityId String @db.Uuid
+
+  tutorial   Tutorial          @relation(fields: [tutorialId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  capability FeatureCapability @relation(fields: [capabilityId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([tutorialId, capabilityId])
+  @@index([capabilityId])
+  @@map("tutorial_capabilities")
+}
+
+model TutorialProgress {
+  id              String    @id @default(uuid()) @db.Uuid
+  userId          String    @db.Uuid
+  companyId       String    @db.Uuid
+  projectId       String    @db.Uuid
+  tutorialId      String    @db.Uuid
+  progressPercent Int       @default(0)
+  completedAt     DateTime? @db.Timestamptz(3)
+  lastViewedAt    DateTime  @default(now()) @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @db.Timestamptz(3)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  company  Company  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project  Project  @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  tutorial Tutorial @relation(fields: [tutorialId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([userId, projectId, tutorialId])
+  @@index([projectId, companyId])
+  @@map("tutorial_progress")
+}
+
+// ---------------------------------------------------------------------------
+// Configurable Payment Methods & Offline Payment Verification
+// ---------------------------------------------------------------------------
+
+enum PaymentMethodType {
+  ONLINE_GATEWAY
+  CARD_TO_CARD
+  BANK_TRANSFER
+  WALLET
+  CHEQUE
+}
+
+enum OfflinePaymentStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+}
+
+model PaymentMethodConfig {
+  id                     String            @id @default(uuid()) @db.Uuid
+  code                   String            @unique @db.VarChar(80)
+  title                  String            @db.VarChar(150)
+  type                   PaymentMethodType
+  isEnabled              Boolean           @default(true)
+  sortOrder              Int               @default(0)
+  allowedCustomerTypes   Json              @default("[]")
+  minAmount              BigInt?
+  maxAmount              BigInt?
+  requiresReceiptUpload  Boolean           @default(true)
+  requiresManualApproval Boolean           @default(true)
+  details                Json              @default("{}")
+  createdById            String?           @db.Uuid
+  createdAt              DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt              DateTime          @updatedAt @db.Timestamptz(3)
+  deletedAt              DateTime?         @db.Timestamptz(3)
+
+  createdBy       User?                   @relation("PaymentMethodCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  offlineRequests OfflinePaymentRequest[]
+
+  @@index([isEnabled, deletedAt, sortOrder])
+  @@map("payment_method_configs")
+}
+
+model OfflinePaymentRequest {
+  id                String               @id @default(uuid()) @db.Uuid
+  companyId         String               @db.Uuid
+  projectId         String?              @db.Uuid
+  paymentMethodId   String               @db.Uuid
+  invoiceId         String?              @db.Uuid
+  contractPaymentId String?              @db.Uuid
+  amount            BigInt
+  currency          String               @default("IRR") @db.VarChar(10)
+  trackingCode      String               @db.VarChar(120)
+  payerName         String?              @db.VarChar(150)
+  paidAt            DateTime?            @db.Timestamptz(3)
+  receiptAssetId    String?              @db.Uuid
+  status            OfflinePaymentStatus @default(PENDING_REVIEW)
+  idempotencyKey    String               @unique @db.VarChar(200)
+  submittedById     String               @db.Uuid
+  reviewedById      String?              @db.Uuid
+  reviewedAt        DateTime?            @db.Timestamptz(3)
+  reviewNote        String?              @db.VarChar(1000)
+  createdAt         DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime             @updatedAt @db.Timestamptz(3)
+
+  company         Company                  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project         Project?                 @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  paymentMethod   PaymentMethodConfig      @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  invoice         Invoice?                 @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  contractPayment CustomerContractPayment? @relation(fields: [contractPaymentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  receiptAsset    MediaAsset?              @relation("OfflinePaymentReceiptAsset", fields: [receiptAssetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  submittedBy     User                     @relation("OfflinePaymentSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedBy      User?                    @relation("OfflinePaymentReviewedBy", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([companyId, status, createdAt])
+  @@index([status, createdAt])
+  @@index([invoiceId])
+  @@index([contractPaymentId])
+  @@map("offline_payment_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Project Delivery Stages & Contractual Revision Requests
+// ---------------------------------------------------------------------------
+
+enum ProjectDeliveryStage {
+  ONBOARDING
+  IN_PROGRESS
+  WAITING_FOR_CLIENT
+  DELIVERED_FOR_REVIEW
+  REVISION_REQUESTED
+  REVISION_IN_PROGRESS
+  ACCEPTED
+}
+
+enum RevisionRequestStatus {
+  REQUESTED
+  PENDING_QUOTE
+  AWAITING_PAYMENT
+  IN_PROGRESS
+  DELIVERED
+  REJECTED
+  CANCELLED
+}
+
+model ProjectRevisionRequest {
+  id                 String                @id @default(uuid()) @db.Uuid
+  companyId          String                @db.Uuid
+  projectId          String                @db.Uuid
+  sequenceNo         Int
+  deliveryRound      Int
+  title              String                @db.VarChar(200)
+  description        String?               @db.Text
+  items              Json                  @default("[]")
+  attachmentAssetIds Json                  @default("[]")
+  isBillable         Boolean               @default(false)
+  quotedAmount       BigInt?
+  invoiceId          String?               @unique @db.Uuid
+  status             RevisionRequestStatus @default(REQUESTED)
+  requestedById      String                @db.Uuid
+  handledById        String?               @db.Uuid
+  rejectionReason    String?               @db.VarChar(1000)
+  staffNote          String?               @db.VarChar(2000)
+  startedAt          DateTime?             @db.Timestamptz(3)
+  deliveredAt        DateTime?             @db.Timestamptz(3)
+  closedAt           DateTime?             @db.Timestamptz(3)
+  createdAt          DateTime              @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime              @updatedAt @db.Timestamptz(3)
+
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project     Project  @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  invoice     Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy User     @relation("RevisionRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  handledBy   User?    @relation("RevisionHandledBy", fields: [handledById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([projectId, sequenceNo])
+  @@index([projectId, companyId, status])
+  @@index([status, createdAt])
+  @@map("project_revision_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Contract & Official Tax Settings (Individual vs Organization Seller Profiles)
+// ---------------------------------------------------------------------------
+
+model ContractSettingsProfile {
+  id                        String       @id @default(uuid()) @db.Uuid
+  profileType               CustomerType @unique
+  sellerName                String       @db.VarChar(200)
+  sellerNationalId          String?      @db.VarChar(20)
+  sellerRegistrationNo      String?      @db.VarChar(50)
+  sellerEconomicCode        String?      @db.VarChar(50)
+  sellerPhone               String?      @db.VarChar(30)
+  sellerEmail               String?      @db.VarChar(254)
+  sellerPostalCode          String?      @db.VarChar(20)
+  sellerAddress             String?      @db.VarChar(1000)
+  signatoryName             String?      @db.VarChar(150)
+  signatoryTitle            String?      @db.VarChar(120)
+  signatureAssetId          String?      @db.Uuid
+  stampAssetId              String?      @db.Uuid
+  logoAssetId               String?      @db.Uuid
+  officialTaxInvoiceEnabled Boolean      @default(false)
+  requirePaymentForPdfDownload Boolean   @default(false)
+  defaultTaxRateBps         Int          @default(0)
+  taxTitle                  String       @default("مالیات بر ارزش افزوده") @db.VarChar(120)
+  defaultFooterNote         String?      @db.VarChar(1000)
+  isActive                  Boolean      @default(true)
+  updatedById               String?      @db.Uuid
+  createdAt                 DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime     @updatedAt @db.Timestamptz(3)
+
+  signatureAsset MediaAsset? @relation("ContractSellerSignatureAsset", fields: [signatureAssetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  stampAsset     MediaAsset? @relation("ContractSellerStampAsset", fields: [stampAssetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  logoAsset      MediaAsset? @relation("ContractSellerLogoAsset", fields: [logoAssetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy      User?       @relation("ContractSettingsUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("contract_settings_profiles")
+}
+
+// ---------------------------------------------------------------------------
+// Multi-Language PDF Typography, Margins, Numbering & Layout Settings
+// ---------------------------------------------------------------------------
+
+enum TextDirection {
+  RTL
+  LTR
+}
+
+model DocumentLocaleConfig {
+  id                       String        @id @default(uuid()) @db.Uuid
+  locale                   String        @unique @db.VarChar(16)
+  name                     String        @db.VarChar(100)
+  direction                TextDirection @default(RTL)
+  isDefault                Boolean       @default(false)
+  isActive                 Boolean       @default(true)
+  regularFontAssetId       String?       @db.Uuid
+  boldFontAssetId          String?       @db.Uuid
+  fontSizePt               Int           @default(11)
+  headingFontSizePt        Int           @default(15)
+  lineHeight               Float         @default(1.6)
+  pageSize                 String        @default("A4") @db.VarChar(20)
+  marginTopMm              Int           @default(20)
+  marginRightMm            Int           @default(18)
+  marginBottomMm           Int           @default(22)
+  marginLeftMm             Int           @default(18)
+  contractNoPrefix         String        @default("CNT") @db.VarChar(20)
+  invoiceNoPrefix          String        @default("INV") @db.VarChar(20)
+  numberSeparator          String        @default("-") @db.VarChar(5)
+  includeDateInNumber      Boolean       @default(true)
+  showPageNumbers          Boolean       @default(true)
+  pageNumberFormat         String        @default("صفحه {page} از {total}") @db.VarChar(80)
+  showHeader               Boolean       @default(true)
+  showFooter               Boolean       @default(true)
+  showFeaturesTable        Boolean       @default(true)
+  showPaymentScheduleTable Boolean       @default(true)
+  showSignatureStampBox    Boolean       @default(true)
+  primaryColorHex          String        @default("#0F172A") @db.VarChar(12)
+  accentColorHex           String        @default("#0D9488") @db.VarChar(12)
+  labels                   Json          @default("{}")
+  updatedById              String?       @db.Uuid
+  createdAt                DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime      @updatedAt @db.Timestamptz(3)
+
+  regularFontAsset MediaAsset? @relation("DocumentLocaleRegularFont", fields: [regularFontAssetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  boldFontAsset    MediaAsset? @relation("DocumentLocaleBoldFont", fields: [boldFontAssetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  updatedBy        User?       @relation("DocumentLocaleUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([isActive, isDefault])
+  @@map("document_locale_configs")
+}
+
+// ---------------------------------------------------------------------------
+// Audit Log Retention, Cold Gzip Archiving & Controlled One-Time Phone Change
+// ---------------------------------------------------------------------------
+
+model AuditRetentionPolicy {
+  id                    String   @id @default(uuid()) @db.Uuid
+  key                   String   @unique @default("default") @db.VarChar(50)
+  hotRetentionDays      Int      @default(90)
+  criticalRetentionDays Int      @default(365)
+  archiveBeforePurge    Boolean  @default(true)
+  maxBatchSize          Int      @default(5000)
+  captureHttpMutations  Boolean  @default(true)
+  updatedById           String?  @db.Uuid
+  createdAt             DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime @updatedAt @db.Timestamptz(3)
+
+  updatedBy User? @relation("AuditRetentionUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("audit_retention_policies")
+}
+
+model AuditLogArchive {
+  id                  String    @id @default(uuid()) @db.Uuid
+  fromDate            DateTime  @db.Timestamptz(3)
+  toDate              DateTime  @db.Timestamptz(3)
+  recordCount         Int
+  compressedSizeBytes BigInt
+  sha256              String    @db.Char(64)
+  storagePath         String    @db.VarChar(500)
+  createdById         String?   @db.Uuid
+  purgedFromHotDbAt   DateTime? @db.Timestamptz(3)
+  createdAt           DateTime  @default(now()) @db.Timestamptz(3)
+
+  createdBy User? @relation("AuditArchiveCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([fromDate, toDate])
+  @@index([createdAt])
+  @@map("audit_log_archives")
+}
+
+enum PhoneChangeRequestStatus {
+  PENDING_APPROVAL
+  APPROVED_UNLOCKED
+  COMPLETED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+model PhoneChangeRequest {
+  id                 String                   @id @default(uuid()) @db.Uuid
+  userId             String                   @db.Uuid
+  oldPhone           String                   @db.VarChar(20)
+  proposedNewPhone   String?                  @db.VarChar(20)
+  finalNewPhone      String?                  @db.VarChar(20)
+  reason             String                   @db.VarChar(1000)
+  status             PhoneChangeRequestStatus @default(PENDING_APPROVAL)
+  requestedIp        String?                  @db.Inet
+  requestedUserAgent String?
+  reviewedById       String?                  @db.Uuid
+  reviewedAt         DateTime?                @db.Timestamptz(3)
+  reviewNote         String?                  @db.VarChar(1000)
+  unlockExpiresAt    DateTime?                @db.Timestamptz(3)
+  completedAt        DateTime?                @db.Timestamptz(3)
+  completedIp        String?                  @db.Inet
+  createdAt          DateTime                 @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime                 @updatedAt @db.Timestamptz(3)
+
+  user       User  @relation("PhoneChangeUser", fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewedBy User? @relation("PhoneChangeReviewer", fields: [reviewedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, status, createdAt])
+  @@index([status, createdAt])
+  @@map("phone_change_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Dynamic Contract Custom Parameters (e.g. domain collected after payment)
+// ---------------------------------------------------------------------------
+
+enum ContractParameterInputType {
+  TEXT
+  DOMAIN
+  URL
+  NUMBER
+  DATE
+  SELECT
+}
+
+enum ContractParameterStage {
+  BEFORE_SIGN
+  AFTER_PAYMENT
+}
+
+model ContractCustomParameter {
+  id                String                     @id @default(uuid()) @db.Uuid
+  key               String                     @unique @db.VarChar(80)
+  label             String                     @db.VarChar(150)
+  description       String?                    @db.VarChar(500)
+  inputType         ContractParameterInputType @default(TEXT)
+  options           Json?
+  collectionStage   ContractParameterStage     @default(BEFORE_SIGN)
+  required          Boolean                    @default(true)
+  blocksPdfDownload Boolean                    @default(false)
+  isActive          Boolean                    @default(true)
+  sortOrder         Int                        @default(0)
+  createdById       String?                    @db.Uuid
+  createdAt         DateTime                   @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime                   @updatedAt @db.Timestamptz(3)
+
+  createdBy User? @relation("ContractParamCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([isActive, collectionStage, sortOrder])
+  @@map("contract_custom_parameters")
+}
+
+// ---------------------------------------------------------------------------
+// Delivery Deadline Settings & Client Requests (Timer Pause + Pattern SMS)
+// ---------------------------------------------------------------------------
+
+enum InternalDeadlineMode {
+  FIXED_BUFFER_DAYS
+  PERCENTAGE
+}
+
+enum ClientRequestStatus {
+  OPEN
+  CUSTOMER_RESPONDED
+  RESOLVED
+  CANCELLED
+}
+
+model DeliverySettings {
+  id                                 String               @id @default(uuid()) @db.Uuid
+  key                                String               @unique @default("default") @db.VarChar(50)
+  internalDeadlineMode               InternalDeadlineMode @default(FIXED_BUFFER_DAYS)
+  internalBufferDays                 Int                  @default(10)
+  internalDeadlineRatioPercent       Int                  @default(67)
+  minInternalDays                    Int                  @default(1)
+  defaultClientReminderEventKey      String?              @db.VarChar(150)
+  defaultClientReminderIntervalHours Int                  @default(24)
+  defaultClientReminderMaxCount      Int                  @default(3)
+  updatedById                        String?              @db.Uuid
+  createdAt                          DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt                          DateTime             @updatedAt @db.Timestamptz(3)
+
+  updatedBy User? @relation("DeliverySettingsUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@map("delivery_settings")
+}
+
+model ProjectClientRequest {
+  id                       String              @id @default(uuid()) @db.Uuid
+  companyId                String              @db.Uuid
+  projectId                String              @db.Uuid
+  title                    String              @db.VarChar(200)
+  description              String?             @db.Text
+  requiredItems            Json                @default("[]")
+  pausesDeliveryTimer      Boolean             @default(true)
+  status                   ClientRequestStatus @default(OPEN)
+  pausedAt                 DateTime?           @db.Timestamptz(3)
+  resumedAt                DateTime?           @db.Timestamptz(3)
+  pausedSeconds            BigInt              @default(0)
+  customerResponseText     String?             @db.Text
+  customerResponseValues   Json?
+  customerAttachmentAssetIds Json              @default("[]")
+  respondedAt              DateTime?           @db.Timestamptz(3)
+  respondedById            String?             @db.Uuid
+  smsReminderEnabled       Boolean             @default(false)
+  smsEventKey              String?             @db.VarChar(150)
+  smsReminderIntervalHours Int                 @default(24)
+  smsMaxReminders          Int                 @default(3)
+  smsSentCount             Int                 @default(0)
+  lastSmsSentAt            DateTime?           @db.Timestamptz(3)
+  nextSmsReminderAt        DateTime?           @db.Timestamptz(3)
+  createdById              String              @db.Uuid
+  resolvedById             String?             @db.Uuid
+  resolvedAt               DateTime?           @db.Timestamptz(3)
+  resolutionNote           String?             @db.VarChar(1000)
+  createdAt                DateTime            @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime            @updatedAt @db.Timestamptz(3)
+
+  company     Company @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project     Project @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  createdBy   User    @relation("ClientRequestCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  respondedBy User?   @relation("ClientRequestRespondedBy", fields: [respondedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  resolvedBy  User?   @relation("ClientRequestResolvedBy", fields: [resolvedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([projectId, companyId, status])
+  @@index([smsReminderEnabled, status, nextSmsReminderAt])
+  @@map("project_client_requests")
+}
+
+// ---------------------------------------------------------------------------
+// Workforce, Project Staff Permissions & Sequential Task Queue
+// ---------------------------------------------------------------------------
+
+enum StaffProjectRole {
+  WEB_DESIGNER
+  DEVELOPER
+  ACCOUNTANT
+  SALES
+  PROJECT_MANAGER
+  CONTENT_EDITOR
+  QA
+  CUSTOM
+}
+
+enum ProjectTaskStatus {
+  QUEUED
+  IN_PROGRESS
+  PENDING_MANAGER_REVIEW
+  MANAGER_CHANGES_REQUESTED
+  AWAITING_CLIENT_REVIEW
+  CLIENT_REVISION_REQUESTED
+  APPROVED_COMPLETED
+  CANCELLED
+}
+
+enum TaskReportAction {
+  SUBMITTED_FOR_REVIEW
+  MANAGER_APPROVED
+  MANAGER_REJECTED
+  CLIENT_APPROVED
+  CLIENT_REQUESTED_REVISION
+  NOTE
+}
+
+model ProjectStaffAssignment {
+  id                           String           @id @default(uuid()) @db.Uuid
+  companyId                    String           @db.Uuid
+  projectId                    String           @db.Uuid
+  staffMemberId                String           @db.Uuid
+  role                         StaffProjectRole @default(DEVELOPER)
+  customRoleTitle              String?          @db.VarChar(120)
+  reportsToStaffId             String?          @db.Uuid
+  canViewProjectInfo           Boolean          @default(true)
+  canViewCustomerContact       Boolean          @default(false)
+  canViewFinancialSummary      Boolean          @default(false)
+  canViewFinancialAmounts      Boolean          @default(false)
+  canManageInvoicesAndPayments Boolean          @default(false)
+  canManageTasks               Boolean          @default(false)
+  isActive                     Boolean          @default(true)
+  assignedById                 String           @db.Uuid
+  createdAt                    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt                    DateTime         @updatedAt @db.Timestamptz(3)
+
+  company        Company      @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project        Project      @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  staffMember    StaffMember  @relation("StaffProjectAssignments", fields: [staffMemberId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reportsToStaff StaffMember? @relation("StaffAssignmentSupervisor", fields: [reportsToStaffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignedBy     User         @relation("StaffAssignmentCreatedBy", fields: [assignedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([projectId, staffMemberId])
+  @@index([staffMemberId, isActive])
+  @@index([projectId, companyId, isActive])
+  @@map("project_staff_assignments")
+}
+
+model CompanyStaffAssignment {
+  id                           String           @id @default(uuid()) @db.Uuid
+  companyId                    String           @db.Uuid
+  staffMemberId                String           @db.Uuid
+  role                         StaffProjectRole @default(ACCOUNTANT)
+  customRoleTitle              String?          @db.VarChar(120)
+  canViewCompanyInfo           Boolean          @default(true)
+  canViewAllCompanyProjects    Boolean          @default(false)
+  canViewCustomerContact       Boolean          @default(true)
+  canViewFinancialSummary      Boolean          @default(false)
+  canViewFinancialAmounts      Boolean          @default(false)
+  canManageInvoicesAndPayments Boolean          @default(false)
+  canManageContracts           Boolean          @default(false)
+  canManageTasks               Boolean          @default(false)
+  isActive                     Boolean          @default(true)
+  assignedById                 String           @db.Uuid
+  createdAt                    DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt                    DateTime         @updatedAt @db.Timestamptz(3)
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  staffMember StaffMember @relation("StaffCompanyAssignments", fields: [staffMemberId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignedBy  User        @relation("CompanyStaffAssignmentCreatedBy", fields: [assignedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([companyId, staffMemberId])
+  @@index([staffMemberId, isActive])
+  @@index([companyId, isActive])
+  @@map("company_staff_assignments")
+}
+
+model ProjectTask {
+  id                         String            @id @default(uuid()) @db.Uuid
+  companyId                  String            @db.Uuid
+  projectId                  String            @db.Uuid
+  assigneeStaffId            String            @db.Uuid
+  assignedByUserId           String            @db.Uuid
+  reviewerStaffId            String?           @db.Uuid
+  sequenceOrder              Int               @default(1)
+  title                      String            @db.VarChar(200)
+  description                String?           @db.Text
+  attachmentAssetIds         Json              @default("[]")
+  notifyClientAfterApproval  Boolean           @default(false)
+  allowClientRevision        Boolean           @default(true)
+  status                     ProjectTaskStatus @default(QUEUED)
+  revisionCount              Int               @default(0)
+  dueAt                      DateTime?         @db.Timestamptz(3)
+  startedAt                  DateTime?         @db.Timestamptz(3)
+  submittedAt                DateTime?         @db.Timestamptz(3)
+  managerReviewedAt          DateTime?         @db.Timestamptz(3)
+  clientReviewedAt           DateTime?         @db.Timestamptz(3)
+  completedAt                DateTime?         @db.Timestamptz(3)
+  latestSubmissionNote       String?           @db.Text
+  latestSubmissionAssetIds   Json              @default("[]")
+  latestFeedbackNote         String?           @db.Text
+  createdAt                  DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt                  DateTime          @updatedAt @db.Timestamptz(3)
+
+  company        Company             @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project        Project             @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  assigneeStaff  StaffMember         @relation("TaskAssignee", fields: [assigneeStaffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignedByUser User                @relation("ProjectTaskAssignedBy", fields: [assignedByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reviewerStaff  StaffMember?        @relation("TaskReviewer", fields: [reviewerStaffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  reports        ProjectTaskReport[]
+
+  @@index([assigneeStaffId, status, sequenceOrder])
+  @@index([projectId, status, sequenceOrder])
+  @@index([projectId, notifyClientAfterApproval, status])
+  @@map("project_tasks")
+}
+
+model ProjectTaskReport {
+  id                 String           @id @default(uuid()) @db.Uuid
+  taskId             String           @db.Uuid
+  actorUserId        String           @db.Uuid
+  action             TaskReportAction
+  note               String?          @db.Text
+  attachmentAssetIds Json             @default("[]")
+  createdAt          DateTime         @default(now()) @db.Timestamptz(3)
+
+  task      ProjectTask @relation(fields: [taskId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  actorUser User        @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([taskId, createdAt])
+  @@map("project_task_reports")
+}
+
+// ---------------------------------------------------------------------------
+// In-App & Push Notifications (Web Push VAPID / FCM / APNS)
+// ---------------------------------------------------------------------------
+
+enum PushChannel {
+  WEB_PUSH
+  FCM
+  APNS
+}
+
+model Notification {
+  id               String    @id @default(uuid()) @db.Uuid
+  userId           String    @db.Uuid
+  title            String    @db.VarChar(200)
+  body             String    @db.Text
+  type             String    @db.VarChar(80)
+  resourceType     String?   @db.VarChar(80)
+  resourceId       String?   @db.VarChar(150)
+  data             Json      @default("{}")
+  isRead           Boolean   @default(false)
+  readAt           DateTime? @db.Timestamptz(3)
+  pushDispatchedAt DateTime? @db.Timestamptz(3)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, isRead, createdAt])
+  @@index([createdAt])
+  @@map("notifications")
+}
+
+model PushSubscription {
+  id          String      @id @default(uuid()) @db.Uuid
+  userId      String      @db.Uuid
+  channel     PushChannel @default(WEB_PUSH)
+  endpoint    String      @unique @db.VarChar(2048)
+  p256dh      String?     @db.VarChar(255)
+  auth        String?     @db.VarChar(255)
+  deviceLabel String?     @db.VarChar(150)
+  isActive    Boolean     @default(true)
+  lastUsedAt  DateTime?   @db.Timestamptz(3)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime    @updatedAt @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([userId, isActive])
+  @@map("push_subscriptions")
+}
+
+// ---------------------------------------------------------------------------
+// Support Ticketing
+// ---------------------------------------------------------------------------
+
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum TicketStatus {
+  OPEN
+  WAITING_FOR_STAFF
+  WAITING_FOR_CLIENT
+  RESOLVED
+  CLOSED
+}
+
+enum TicketCategory {
+  TECHNICAL
+  BILLING
+  CONTRACT
+  GENERAL
+}
+
+enum TicketDepartmentRoutingMode {
+  DEPARTMENT_POOL
+  PROJECT_ASSIGNED_ONLY
+  ROLE_RESTRICTED
+}
+
+enum TicketRechargeStatus {
+  PENDING_PAYMENT
+  CREDITED
+  CANCELLED
+}
+
+model TicketDepartment {
+  id                   String                      @id @default(uuid()) @db.Uuid
+  code                 String                      @unique @db.VarChar(80)
+  name                 String                      @db.VarChar(150)
+  description          String?                     @db.VarChar(500)
+  routingMode          TicketDepartmentRoutingMode @default(DEPARTMENT_POOL)
+  managerStaffId       String?                     @db.Uuid
+  allowedRoleIds       Json                        @default("[]")
+  allowedStaffIds      Json                        @default("[]")
+  consumesPlanQuota        Boolean                     @default(true)
+  maxAttachmentSizeBytes   BigInt?
+  maxAttachmentsPerMessage Int                         @default(5)
+  isVisibleToCustomers     Boolean                     @default(true)
+  isActive                 Boolean                     @default(true)
+  sortOrder                Int                         @default(0)
+  createdAt                DateTime                    @default(now()) @db.Timestamptz(3)
+  updatedAt                DateTime                    @updatedAt @db.Timestamptz(3)
+
+  managerStaff        StaffMember?                    @relation("DepartmentManager", fields: [managerStaffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  tickets             SupportTicket[]
+  companyMemberAccess CompanyMemberDepartmentAccess[]
+
+  @@index([isActive, sortOrder])
+  @@map("ticket_departments")
+}
+
+model CompanyMemberDepartmentAccess {
+  id              String   @id @default(uuid()) @db.Uuid
+  companyId       String   @db.Uuid
+  companyMemberId String   @db.Uuid
+  departmentId    String   @db.Uuid
+  grantedById     String   @db.Uuid
+  createdAt       DateTime @default(now()) @db.Timestamptz(3)
+
+  company       Company          @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  companyMember CompanyMember    @relation(fields: [companyMemberId, companyId], references: [id, companyId], onDelete: Cascade, onUpdate: Restrict)
+  department    TicketDepartment @relation(fields: [departmentId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  grantedBy     User             @relation("MemberDeptAccessGrantedBy", fields: [grantedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([companyMemberId, departmentId])
+  @@index([companyId, departmentId])
+  @@map("company_member_department_access")
+}
+
+model SupportTicket {
+  id               String         @id @default(uuid()) @db.Uuid
+  ticketNo         String         @unique @db.VarChar(40)
+  companyId        String         @db.Uuid
+  projectId        String?        @db.Uuid
+  departmentId     String?        @db.Uuid
+  createdByUserId  String         @db.Uuid
+  createdByIp      String?        @db.Inet
+  assignedStaffId  String?        @db.Uuid
+  claimedByStaffId String?        @db.Uuid
+  claimedAt        DateTime?      @db.Timestamptz(3)
+  consumesQuota    Boolean        @default(false)
+  subject          String         @db.VarChar(200)
+  category         TicketCategory @default(GENERAL)
+  priority         TicketPriority @default(MEDIUM)
+  status           TicketStatus   @default(OPEN)
+  lastMessageAt    DateTime       @default(now()) @db.Timestamptz(3)
+  resolvedAt       DateTime?      @db.Timestamptz(3)
+  closedAt         DateTime?      @db.Timestamptz(3)
+  createdAt        DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime       @updatedAt @db.Timestamptz(3)
+
+  company       Company                @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project       Project?               @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  department    TicketDepartment?      @relation(fields: [departmentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  createdByUser User                   @relation("TicketCreatedBy", fields: [createdByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  assignedStaff StaffMember?           @relation("TicketAssignedStaff", fields: [assignedStaffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  claimedByStaff StaffMember?          @relation("TicketClaimedStaff", fields: [claimedByStaffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  messages      SupportTicketMessage[]
+  transfers     TicketTransferLog[]
+
+  @@index([companyId, status, lastMessageAt])
+  @@index([projectId, consumesQuota, createdAt])
+  @@index([departmentId, claimedByStaffId, status])
+  @@index([claimedByStaffId, status])
+  @@index([assignedStaffId, status])
+  @@index([status, priority, lastMessageAt])
+  @@map("support_tickets")
+}
+
+model SupportTicketMessage {
+  id                 String   @id @default(uuid()) @db.Uuid
+  ticketId           String   @db.Uuid
+  senderUserId       String   @db.Uuid
+  senderIp           String?  @db.Inet
+  isStaffReply       Boolean  @default(false)
+  isInternal         Boolean  @default(false)
+  body               String   @db.Text
+  attachmentAssetIds Json     @default("[]")
+  createdAt          DateTime @default(now()) @db.Timestamptz(3)
+
+  ticket     SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  senderUser User          @relation(fields: [senderUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@map("support_ticket_messages")
+}
+
+model TicketTransferLog {
+  id                  String   @id @default(uuid()) @db.Uuid
+  ticketId            String   @db.Uuid
+  fromStaffId         String?  @db.Uuid
+  toStaffId           String   @db.Uuid
+  transferredByUserId String   @db.Uuid
+  reason              String?  @db.VarChar(500)
+  ipAddress           String?  @db.Inet
+  createdAt           DateTime @default(now()) @db.Timestamptz(3)
+
+  ticket            SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade, onUpdate: Restrict)
+  fromStaff         StaffMember?  @relation("TicketTransferFrom", fields: [fromStaffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  toStaff           StaffMember   @relation("TicketTransferTo", fields: [toStaffId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  transferredByUser User          @relation("TicketTransferActor", fields: [transferredByUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([ticketId, createdAt])
+  @@map("ticket_transfer_logs")
+}
+
+model TicketQuotaRecharge {
+  id              String               @id @default(uuid()) @db.Uuid
+  companyId       String               @db.Uuid
+  projectId       String               @db.Uuid
+  invoiceId       String?              @unique @db.Uuid
+  ticketsGranted  Int
+  ticketsUsed     Int                  @default(0)
+  amount          BigInt
+  currency        String               @default("IRR") @db.VarChar(10)
+  status          TicketRechargeStatus @default(PENDING_PAYMENT)
+  requestedById   String               @db.Uuid
+  creditedAt      DateTime?            @db.Timestamptz(3)
+  createdAt       DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime             @updatedAt @db.Timestamptz(3)
+
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  project     Project  @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
+  invoice     Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  requestedBy User     @relation("TicketRechargeRequestedBy", fields: [requestedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([projectId, status])
+  @@map("ticket_quota_recharges")
+}
+
+// ---------------------------------------------------------------------------
+// CMS Blog & Articles
+// ---------------------------------------------------------------------------
+
+enum ArticleStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model ArticleCategory {
+  id          String    @id @default(uuid()) @db.Uuid
+  slug        String    @unique @db.VarChar(150)
+  name        String    @db.VarChar(150)
+  description String?   @db.VarChar(500)
+  sortOrder   Int       @default(0)
+  isPublished Boolean   @default(true)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  articles Article[]
+
+  @@index([isPublished, deletedAt, sortOrder])
+  @@map("article_categories")
+}
+
+model Article {
+  id                 String        @id @default(uuid()) @db.Uuid
+  categoryId         String?       @db.Uuid
+  slug               String        @unique @db.VarChar(200)
+  title              String        @db.VarChar(250)
+  excerpt            String?       @db.VarChar(600)
+  body               String        @db.Text
+  coverAssetId       String?       @db.Uuid
+  status             ArticleStatus @default(DRAFT)
+  publishedAt        DateTime?     @db.Timestamptz(3)
+  readingTimeMinutes Int           @default(3)
+  viewCount          Int           @default(0)
+  tags               Json          @default("[]")
+  metaTitle          String?       @db.VarChar(200)
+  metaDescription    String?       @db.VarChar(500)
+  canonicalUrl       String?       @db.VarChar(2048)
+  keywords           Json          @default("[]")
+  authorUserId       String        @db.Uuid
+  createdAt          DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime      @updatedAt @db.Timestamptz(3)
+  deletedAt          DateTime?     @db.Timestamptz(3)
+
+  category   ArticleCategory? @relation(fields: [categoryId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  coverAsset MediaAsset?      @relation("ArticleCoverAsset", fields: [coverAssetId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  author     User             @relation("ArticleAuthor", fields: [authorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([status, deletedAt, publishedAt])
+  @@index([categoryId, status, deletedAt])
+  @@map("articles")
+}
