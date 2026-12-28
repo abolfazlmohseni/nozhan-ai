@@ -44,7 +44,10 @@ export function useSmsOtpAutofill(
     onCodeReceived: (sixDigitCode: string) => void
 ) {
     const callbackRef = useRef(onCodeReceived);
-    callbackRef.current = onCodeReceived;
+
+    useEffect(() => {
+        callbackRef.current = onCodeReceived;
+    }, [onCodeReceived]);
 
     useEffect(() => {
         if (!enabled || typeof window === "undefined") return;

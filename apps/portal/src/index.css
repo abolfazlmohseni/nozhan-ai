@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *, .dark-theme, .dark-theme *));
+
+@theme inline {
+  --font-sans: "Vazirmatn", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --bg-page: #f8fafc;
+  --fg-page: #0f172a;
+  --surface-card: rgba(255, 255, 255, 0.9);
+  --surface-elevated: rgba(255, 255, 255, 0.96);
+  --border-card: rgba(15, 23, 42, 0.08);
+  --glow-blue: rgba(59, 130, 246, 0.2);
+  --glow-purple: rgba(139, 92, 246, 0.2);
+  --glow-pink: rgba(236, 72, 153, 0.16);
+}
+
+.dark {
+  --bg-page: #050711;
+  --fg-page: #f8fafc;
+  --surface-card: rgba(13, 18, 36, 0.78);
+  --surface-elevated: rgba(17, 23, 47, 0.92);
+  --border-card: rgba(255, 255, 255, 0.1);
+  --glow-blue: rgba(37, 99, 235, 0.36);
+  --glow-purple: rgba(124, 58, 237, 0.34);
+  --glow-pink: rgba(219, 39, 119, 0.26);
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--bg-page);
+  color: var(--fg-page);
+  font-family: "Vazirmatn", system-ui, -apple-system, sans-serif;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+}

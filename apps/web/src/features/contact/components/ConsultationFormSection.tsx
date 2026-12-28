@@ -69,15 +69,17 @@ function renderTypeIcon(iconKey: ConsultationTypeOption["iconKey"]) {
     }
 }
 
-function renderMethodIcon(key: "phone" | "video" | "chat" | "in-person") {
+function renderMethodIcon(
+    key: ConsultationFormSectionData["methods"][number]["iconKey"]
+) {
     switch (key) {
         case "phone":
             return <Phone className="h-4 w-4" />;
         case "video":
             return <Video className="h-4 w-4" />;
-        case "chat":
+        case "message":
             return <MessageSquare className="h-4 w-4" />;
-        case "in-person":
+        case "map":
             return <MapPin className="h-4 w-4" />;
     }
 }

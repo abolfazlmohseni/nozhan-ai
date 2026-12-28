@@ -118,7 +118,7 @@ export class AuthService {
       if (!user.isActive || user.deletedAt) throw new UnauthorizedException('AUTH_ACCOUNT_INACTIVE');
       const session = await tx.userSession.create({ data: { userId: user.id, tokenHash, expiresAt, ...details } });
       await tx.auditLog.create({ data: { actorId: user.id, sessionId: session.id, requestId: req.requestId ?? null, action: 'auth.login.succeeded', resourceType: 'user', resourceId: user.id, source: AuditSource.API, status: AuditStatus.SUCCESS, ...details } });
-      return { user: { id: user.id, phone: user.phone, firstName: user.firstName, lastName: user.lastName } };
+      return { user: { id: user.id, phone: user.phone, firstName: user.firstName, lastName: user.lastName, email: user.email } };
     });
     return { ...result, accessToken: rawToken, tokenType: 'Bearer', expiresAt: expiresAt.toISOString() };
   }
@@ -173,6 +173,7 @@ export class AuthService {
         phone: true,
         firstName: true,
         lastName: true,
+        email: true,
         phoneVerifiedAt: true,
         companyMemberships: {
           where: { isActive: true, company: { isActive: true, deletedAt: null } },
@@ -326,6 +327,7 @@ export class AuthService {
         phone: user.phone,
         firstName: user.firstName,
         lastName: user.lastName,
+        email: user.email,
         phoneVerifiedAt: user.phoneVerifiedAt,
       },
       memberships,
@@ -418,10 +420,13 @@ export class AuthService {
       updateData.lastName = body.lastName === null ? null : body.lastName.trim() || null;
     }
     if (body.email !== undefined) {
-      if (body.email !== null && (typeof body.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()) || body.email.length > 254)) {
+      if (body.email === null || (typeof body.email === 'string' && body.email.trim() === '')) {
+        updateData.email = null;
+      } else if (typeof body.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()) || body.email.trim().length > 254) {
         throw new BadRequestException('INVALID_EMAIL');
+      } else {
+        updateData.email = body.email.trim().toLowerCase();
       }
-      updateData.email = body.email === null ? null : body.email.trim().toLowerCase();
     }
 
     if (Object.keys(updateData).length === 0) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import {
     ArrowLeft,
@@ -14,6 +14,7 @@ import {
     Tablet,
 } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { getTemplateDetail } from "../api/templatesApi";
 import type { TemplateDetailItem } from "../data/templateDetailData";
 
 type PreviewDeviceMode = "desktop" | "tablet" | "mobile";
@@ -24,10 +25,21 @@ interface TemplateHeroSectionProps {
 }
 
 export function TemplateHeroSection({
-    template,
+    template: initialTemplate,
     onOpenDemo,
 }: TemplateHeroSectionProps) {
+    const [template, setTemplate] = useState<TemplateDetailItem>(initialTemplate);
     const [deviceMode, setDeviceMode] = useState<PreviewDeviceMode>("desktop");
+
+    useEffect(() => {
+        let active = true;
+        getTemplateDetail(initialTemplate.slug).then((remote) => {
+            if (active && remote) setTemplate(remote);
+        });
+        return () => {
+            active = false;
+        };
+    }, [initialTemplate.slug]);
     const [spotlight, setSpotlight] = useState<{
         x: number;
         y: number;

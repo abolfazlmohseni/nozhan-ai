@@ -11,8 +11,14 @@ export async function getTemplatesData(
     fallbackItems: TemplateItem[] = [],
 ): Promise<{ items: TemplateItem[]; fromApi: boolean; requestId?: string }> {
     try {
-        const res = await publicApi.listTemplates(query);
-        const items = normalizeList<TemplateItem>(res.data);
+        const res = await publicApi.listTemplates();
+        let items = normalizeList<TemplateItem>(res.data);
+        if (query?.search?.trim()) {
+            const q = query.search.trim().toLowerCase();
+            items = items.filter((item) =>
+                `${item.title ?? ""} ${item.description ?? ""}`.toLowerCase().includes(q)
+            );
+        }
         return {
             items: items.length > 0 ? items : fallbackItems,
             fromApi: true,

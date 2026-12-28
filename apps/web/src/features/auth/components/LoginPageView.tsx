@@ -12,7 +12,8 @@ import {
     type MouseEvent,
 } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { getInMemoryAccessToken } from "@/lib/api/client";
+import { buildPortalRedirectUrl } from "@/lib/security/url";
 import {
     ArrowLeft,
     Check,
@@ -74,8 +75,7 @@ function renderSecurityIcon(iconKey: LoginSecurityItem["iconKey"]) {
 }
 
 export function LoginPageView() {
-    const router = useRouter();
-    // تغییر ۱: اتصال به سشن واقعی
+    // اتصال به سشن واقعی
     const { me, loading: sessionLoading, refreshMe } = useAuthSession();
 
     const [step, setStep] = useState<LoginStep>("phone");
@@ -108,12 +108,16 @@ export function LoginPageView() {
 
     const fullOtpCode = useMemo(() => otpDigits.join(""), [otpDigits]);
 
-    // تغییر ۳: اگر کاربر قبلاً وارد شده، مستقیم به داشبورد برود
+    // اگر کاربر قبلاً وارد شده، مستقیم به پورتال داشبوردها برود
     useEffect(() => {
         if (!sessionLoading && me?.user) {
-            router.replace("/dashboard");
+            const target = buildPortalRedirectUrl(
+                "/",
+                getInMemoryAccessToken() ?? undefined
+            );
+            window.location.replace(target);
         }
-    }, [sessionLoading, me, router]);
+    }, [sessionLoading, me]);
 
     const applyIncomingCode = useCallback((rawCode: string) => {
         const clean = extractSixDigitCode(rawCode);
@@ -266,7 +270,11 @@ export function LoginPageView() {
             }
 
             await refreshMe();
-            router.replace(res.redirectTo || "/dashboard");
+            const target = buildPortalRedirectUrl(
+                res.redirectTo || "/",
+                res.accessToken || getInMemoryAccessToken() || undefined
+            );
+            window.location.replace(target);
         } finally {
             setIsVerifying(false);
         }

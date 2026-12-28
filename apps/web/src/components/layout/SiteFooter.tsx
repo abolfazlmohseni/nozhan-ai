@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, Code2, Globe, Link2, Mail } from "lucide-react";
+import {
+    getFooterConfig,
+    type FooterConfigData,
+} from "@/features/marketing/api/marketingApi";
 import {
     FOOTER_COMPANY_LINKS,
     FOOTER_CONTACT_INFO,
@@ -11,10 +15,25 @@ import {
 
 export function SiteFooter() {
     const [copiedEmail, setCopiedEmail] = useState(false);
+    const [footer, setFooter] = useState<FooterConfigData>({
+        servicesLinks: FOOTER_SERVICES_LINKS,
+        companyLinks: FOOTER_COMPANY_LINKS,
+        contact: FOOTER_CONTACT_INFO,
+    });
+
+    useEffect(() => {
+        let active = true;
+        getFooterConfig().then((remote) => {
+            if (active && remote) setFooter(remote);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
 
     const handleCopyEmail = async () => {
         try {
-            await navigator.clipboard.writeText(FOOTER_CONTACT_INFO.email);
+            await navigator.clipboard.writeText(footer.contact.email);
             setCopiedEmail(true);
             setTimeout(() => setCopiedEmail(false), 1600);
         } catch {
@@ -72,8 +91,8 @@ export function SiteFooter() {
                             onClick={handleCopyEmail}
                             title={
                                 copiedEmail
-                                    ? `کپی شد: ${FOOTER_CONTACT_INFO.email}`
-                                    : FOOTER_CONTACT_INFO.email
+                                    ? `کپی شد: ${footer.contact.email}`
+                                    : footer.contact.email
                             }
                             aria-label="کپی ایمیل نوژان تک"
                             className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/90 bg-white/80 text-slate-500 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#08738C]/50 hover:text-[#08738C] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400 dark:hover:border-cyan-400/40 dark:hover:text-cyan-300"
@@ -109,7 +128,7 @@ export function SiteFooter() {
                         خدمات
                     </h3>
                     <ul className="mt-4 space-y-2.5">
-                        {FOOTER_SERVICES_LINKS.map((item) => (
+                        {footer.servicesLinks.map((item) => (
                             <li key={item.label}>
                                 <Link
                                     href={item.href}
@@ -128,7 +147,7 @@ export function SiteFooter() {
                         شرکت
                     </h3>
                     <ul className="mt-4 space-y-2.5">
-                        {FOOTER_COMPANY_LINKS.map((item) => (
+                        {footer.companyLinks.map((item) => (
                             <li key={item.label}>
                                 <Link
                                     href={item.href}
@@ -149,10 +168,10 @@ export function SiteFooter() {
                     <ul className="mt-4 space-y-2.5 text-xs font-medium text-slate-500 dark:text-slate-400">
                         <li>
                             <a
-                                href={FOOTER_CONTACT_INFO.phoneHref}
+                                href={footer.contact.phoneHref}
                                 className="inline-block transition-colors hover:text-[#08738C] dark:hover:text-cyan-300"
                             >
-                                {FOOTER_CONTACT_INFO.phoneDisplay}
+                                {footer.contact.phoneDisplay}
                             </a>
                         </li>
                         <li>
@@ -161,11 +180,11 @@ export function SiteFooter() {
                                 onClick={handleCopyEmail}
                                 className="font-mono text-[11px] transition-colors hover:text-[#08738C] dark:hover:text-cyan-300"
                             >
-                                {copiedEmail ? "کپی شد!" : FOOTER_CONTACT_INFO.email}
+                                {copiedEmail ? "کپی شد!" : footer.contact.email}
                             </button>
                         </li>
                         <li>
-                            <span>{FOOTER_CONTACT_INFO.location}</span>
+                            <span>{footer.contact.location}</span>
                         </li>
                     </ul>
                 </div>

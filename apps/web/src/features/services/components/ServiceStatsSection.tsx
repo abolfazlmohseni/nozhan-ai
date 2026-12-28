@@ -1,10 +1,26 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
-import { SERVICE_STATS_METRICS } from "../data/serviceStatsData";
+import { getServiceStats } from "../api/servicesApi";
+import {
+    SERVICE_STATS_METRICS,
+    type ServiceStatMetricItem,
+} from "../data/serviceStatsData";
 
 export function ServiceStatsSection() {
+    const [metrics, setMetrics] = useState<ServiceStatMetricItem[]>(SERVICE_STATS_METRICS);
+
+    useEffect(() => {
+        let active = true;
+        getServiceStats().then((remote) => {
+            if (active && remote.length > 0) setMetrics(remote);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
+
     const [spotlight, setSpotlight] = useState<{
         x: number;
         y: number;
@@ -69,7 +85,7 @@ export function ServiceStatsSection() {
                 />
 
                 <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-                    {SERVICE_STATS_METRICS.map((metric) => {
+                    {metrics.map((metric) => {
                         const isHovered = hoveredId === metric.id;
                         return (
                             <div

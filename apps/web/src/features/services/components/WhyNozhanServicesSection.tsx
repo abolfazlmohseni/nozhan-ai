@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
+import { getWhyNozhanSteps } from "../api/servicesApi";
 import {
     WHY_NOZHAN_STEPS,
     type WhyNozhanStepItem,
@@ -76,6 +77,18 @@ function WhyNozhanCard({ item }: { item: WhyNozhanStepItem }) {
 }
 
 export function WhyNozhanServicesSection() {
+    const [steps, setSteps] = useState<WhyNozhanStepItem[]>(WHY_NOZHAN_STEPS);
+
+    useEffect(() => {
+        let active = true;
+        getWhyNozhanSteps().then((remote) => {
+            if (active && remote.length > 0) setSteps(remote);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
+
     return (
         <section
             aria-labelledby="why-nozhan-services-heading"
@@ -102,7 +115,7 @@ export function WhyNozhanServicesSection() {
 
             {/* گرید ۴ ستونه مراحل/مزایا */}
             <div className="mt-12 grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {WHY_NOZHAN_STEPS.map((item) => (
+                {steps.map((item) => (
                     <WhyNozhanCard key={item.id} item={item} />
                 ))}
             </div>

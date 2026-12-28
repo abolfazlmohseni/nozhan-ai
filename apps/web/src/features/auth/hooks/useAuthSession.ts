@@ -31,8 +31,30 @@ export function useAuthSession() {
     }, []);
 
     useEffect(() => {
-        void refreshMe();
-    }, [refreshMe]);
+        let cancelled = false;
+        authApi
+            .me()
+            .then((res) => {
+                if (cancelled) return;
+                setMe(res.data);
+                setStep('authenticated');
+                setError(null);
+            })
+            .catch((err) => {
+                if (cancelled) return;
+                setMe(null);
+                setStep('idle');
+                if (err instanceof ApiClientError && err.status !== 401) {
+                    setError(err);
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     const requestOtp = useCallback(async (phone: string) => {
         setError(null);

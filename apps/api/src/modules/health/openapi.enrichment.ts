@@ -70,6 +70,9 @@ const SAMPLE_SERVICE_PLAN = {
   name: 'پلن A سایت شرکتی',
   description: 'پکیج کامل طراحی سایت شرکتی با سئو پایه',
   billingType: 'FIXED',
+  isRecurring: false,
+  billingPeriod: null,
+  customIntervalValue: null,
   price: 35000000,
   currency: 'IRR',
   deliveryDays: 30,
@@ -378,7 +381,37 @@ function resolveResponseExample(method: string, path: string): { contentType: st
   if (path.includes('/wallet')) return { contentType: 'application/json', example: { companyId: SAMPLE_UUID_2, currency: 'IRR', balance: 50000000, entries: [{ id: SAMPLE_UUID, direction: 'CREDIT', amount: 50000000, sourceType: 'WALLET_TOPUP', bookedAt: SAMPLE_NOW }] } };
   if (path.includes('/profitability')) return { contentType: 'application/json', example: { projectId: SAMPLE_UUID, totalInvoiced: 35000000, totalCollected: 35000000, totalExpenses: 12000000, netProfit: 23000000, marginPercent: 65.71, currency: 'IRR' } };
   if (path.includes('/expenses')) return { contentType: 'application/json', example: { id: SAMPLE_UUID, projectId: SAMPLE_UUID_2, category: 'HOSTING', title: 'خرید سرور سالانه', amount: 6000000, currency: 'IRR', bookedAt: SAMPLE_NOW } };
-  if (path.includes('/subscriptions')) return { contentType: 'application/json', example: method === 'get' ? [{ id: SAMPLE_UUID, title: 'هاست و پشتیبانی سالانه', billingPeriod: 'ANNUAL', price: 12000000, currency: 'IRR', status: 'ACTIVE', currentPeriodEnd: SAMPLE_NOW }] : { id: SAMPLE_UUID, title: 'هاست و پشتیبانی سالانه', status: 'ACTIVE', price: 12000000, currency: 'IRR' } };
+  if (path.includes('/subscriptions')) return { contentType: 'application/json', example: method === 'get' ? [{ id: SAMPLE_UUID, title: 'پکیج سئو دوماهه', billingPeriod: 'BI_MONTHLY', customIntervalValue: null, price: 25000000, currency: 'IRR', status: 'ACTIVE', currentPeriodEnd: SAMPLE_NOW }] : { id: SAMPLE_UUID, title: 'پکیج سئو دوماهه', billingPeriod: 'BI_MONTHLY', customIntervalValue: null, status: 'ACTIVE', price: 25000000, currency: 'IRR' } };
+  if (path.includes('/budget-proposals')) {
+    const sampleProposal = {
+      id: SAMPLE_UUID,
+      projectId: SAMPLE_UUID_2,
+      companyId: SAMPLE_UUID_3,
+      category: 'REPORTAGE',
+      title: 'پکیج رپورتاژ آگهی فروردین ۱۴۰۵',
+      periodLabel: 'فروردین ۱۴۰۵',
+      items: [{ title: 'رپورتاژ زومیت', targetSite: 'Zoomit', qty: 1, unitPrice: 120000000, lineTotal: 120000000 }],
+      subtotalAmount: 120000000,
+      taxRateBps: 1000,
+      taxAmount: 12000000,
+      totalAmount: 132000000,
+      currency: 'IRR',
+      status: 'AWAITING_CLIENT_APPROVAL',
+      invoiceId: null,
+      publishedUrlsJson: [],
+      createdAt: SAMPLE_NOW,
+    };
+    if (path.endsWith('/approve')) {
+      return {
+        contentType: 'application/json',
+        example: {
+          proposal: { ...sampleProposal, status: 'APPROVED_AWAITING_PAYMENT', invoiceId: SAMPLE_UUID_2 },
+          invoice: { id: SAMPLE_UUID_2, invoiceNo: 'PRB-20261228-A1B2C3', status: 'ISSUED', totalAmount: '132000000', currency: 'IRR' },
+        },
+      };
+    }
+    return { contentType: 'application/json', example: method === 'get' ? [sampleProposal] : sampleProposal };
+  }
   if (path.includes('/payment-methods')) return { contentType: 'application/json', example: method === 'get' ? [{ id: SAMPLE_UUID, code: 'card-to-card', title: 'کارت به کارت', type: 'CARD_TO_CARD', isEnabled: true, requiresReceiptUpload: true, details: { cardNumber: '6037-9911-0000-1111' } }] : { id: SAMPLE_UUID, code: 'card-to-card', title: 'کارت به کارت', isEnabled: true } };
   if (path.includes('/offline-payments')) return { contentType: 'application/json', example: method === 'get' ? [{ id: SAMPLE_UUID, amount: 17500000, currency: 'IRR', trackingCode: 'TRK-998877', status: 'PENDING_REVIEW', createdAt: SAMPLE_NOW }] : { id: SAMPLE_UUID, amount: 17500000, status: 'PENDING_REVIEW', trackingCode: 'TRK-998877' } };
 
@@ -424,6 +457,49 @@ function resolveResponseExample(method: string, path: string): { contentType: st
   // CMS
   if (path.includes('/article-categories')) return { contentType: 'application/json', example: method === 'get' ? [{ id: SAMPLE_UUID, slug: 'web-design', name: 'طراحی سایت', sortOrder: 1, isPublished: true }] : { id: SAMPLE_UUID, slug: 'web-design', name: 'طراحی سایت', isPublished: true } };
   if (path.includes('/articles')) return { contentType: 'application/json', example: method === 'get' && !path.includes('{slug}') ? { items: [SAMPLE_ARTICLE], pagination: SAMPLE_PAGINATION } : method === 'delete' ? { id: SAMPLE_UUID, deleted: true } : SAMPLE_ARTICLE };
+
+  // Comments
+  if (path.includes('/comments/settings')) {
+    const sampleSettings = { scopeKey: 'GLOBAL', commentsEnabled: true, requireApproval: true, autoApproveVerifiedUsers: false, allowGuestComments: true, allowRatings: true, maxNestingDepth: 5, maxBodyLength: 2000, maxLinksAllowed: 2, editWindowMinutes: 15, blockedWords: [] };
+    return { contentType: 'application/json', example: path === '/admin/comments/settings' ? { defaults: sampleSettings, overrides: [sampleSettings] } : sampleSettings };
+  }
+  if (path === '/admin/comments/stats') return { contentType: 'application/json', example: { total: 42, byStatus: { PENDING: 5, APPROVED: 34, REJECTED: 1, SPAM: 2, HIDDEN: 0 }, reportedCount: 1 } };
+  if (path.endsWith('/react')) return { contentType: 'application/json', example: { commentId: SAMPLE_UUID, likesCount: 4, dislikesCount: 0, myReaction: 'LIKE' } };
+  if (path.endsWith('/report')) return { contentType: 'application/json', example: { commentId: SAMPLE_UUID, reported: true, reportsCount: 1 } };
+  if (path.endsWith('/bulk-moderate')) return { contentType: 'application/json', example: { action: 'APPROVE', affectedCount: 3 } };
+  if (path.endsWith('/pin')) return { contentType: 'application/json', example: { id: SAMPLE_UUID, isPinned: true } };
+  if (path.includes('/comments')) {
+    const sampleComment = {
+      id: SAMPLE_UUID,
+      targetType: 'PORTFOLIO',
+      targetId: 'shop-demo-1',
+      parentId: null,
+      rootId: SAMPLE_UUID,
+      depth: 0,
+      author: { userId: null, displayName: 'سارا محمدی', isVerifiedUser: false, isOfficialStaff: false },
+      body: 'نمونه کار بسیار حرفه‌ای و سریع بود!',
+      rating: 5,
+      status: 'APPROVED',
+      isPinned: false,
+      isOfficialReply: false,
+      likesCount: 3,
+      dislikesCount: 0,
+      myReaction: null,
+      canEdit: false,
+      canDelete: false,
+      editedAt: null,
+      createdAt: SAMPLE_NOW,
+      replies: [],
+    };
+    if (path === '/public/comments/{targetType}/{targetId}') {
+      return { contentType: 'application/json', example: { items: [sampleComment], pagination: SAMPLE_PAGINATION, stats: { totalApproved: 1, totalRoots: 1, averageRating: 5, ratingCount: 1 }, settings: { commentsEnabled: true, requireApproval: true, allowGuestComments: true, allowRatings: true, maxNestingDepth: 5, maxBodyLength: 2000 } } };
+    }
+    if (path === '/admin/comments' && method === 'get') {
+      return { contentType: 'application/json', example: { items: [{ ...sampleComment, authorIp: '5.22.0.1', reportsCount: 0 }], pagination: SAMPLE_PAGINATION } };
+    }
+    if (method === 'delete') return { contentType: 'application/json', example: { id: SAMPLE_UUID, deleted: true } };
+    return { contentType: 'application/json', example: sampleComment };
+  }
 
   return { contentType: 'application/json', example: { id: SAMPLE_UUID, ok: true, timestamp: SAMPLE_NOW } };
 }

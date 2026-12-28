@@ -2,6 +2,7 @@ export type PortfolioFilterKey = "all" | "wordpress" | "custom" | "shop";
 
 export interface PortfolioProjectItem {
     id: string;
+    slug?: string;
     title: string;
     categories: Exclude<PortfolioFilterKey, "all">[];
     tags: string[];

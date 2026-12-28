@@ -7,7 +7,7 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 import { AuthorizationService } from '../authorization/authorization.service.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const BILLING_PERIODS = ['MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL'] as const;
+const BILLING_PERIODS = ['WEEKLY', 'MONTHLY', 'BI_MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL', 'CUSTOM_DAYS', 'CUSTOM_MONTHS'] as const;
 const PERIOD_KEY_RE = /^[A-Za-z0-9_-]{4,30}$/;
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -15,11 +15,22 @@ function asRecord(value: unknown): Record<string, unknown> {
   return value as Record<string, unknown>;
 }
 
-export function addBillingPeriod(start: Date, period: BillingPeriod): Date {
+export function addBillingPeriod(start: Date, period: BillingPeriod, customIntervalValue?: number | null): Date {
+  if (period === BillingPeriod.WEEKLY) {
+    return new Date(start.getTime() + 7 * 24 * 60 * 60 * 1000);
+  }
+  if (period === BillingPeriod.CUSTOM_DAYS) {
+    const days = customIntervalValue && customIntervalValue > 0 ? customIntervalValue : 30;
+    return new Date(start.getTime() + days * 24 * 60 * 60 * 1000);
+  }
+
   const months =
     period === BillingPeriod.MONTHLY ? 1 :
+    period === BillingPeriod.BI_MONTHLY ? 2 :
     period === BillingPeriod.QUARTERLY ? 3 :
-    period === BillingPeriod.SEMI_ANNUAL ? 6 : 12;
+    period === BillingPeriod.SEMI_ANNUAL ? 6 :
+    period === BillingPeriod.CUSTOM_MONTHS ? (customIntervalValue && customIntervalValue > 0 ? customIntervalValue : 1) :
+    12;
 
   const year = start.getUTCFullYear();
   const month = start.getUTCMonth();
@@ -67,6 +78,17 @@ export class SubscriptionsService {
     }
     const billingPeriod = body.billingPeriod as BillingPeriod;
 
+    let customIntervalValue: number | null = null;
+    if (billingPeriod === BillingPeriod.CUSTOM_DAYS || billingPeriod === BillingPeriod.CUSTOM_MONTHS) {
+      const maxVal = billingPeriod === BillingPeriod.CUSTOM_DAYS ? 365 : 60;
+      if (typeof body.customIntervalValue !== 'number' || !Number.isSafeInteger(body.customIntervalValue) || body.customIntervalValue < 1 || body.customIntervalValue > maxVal) {
+        throw new BadRequestException('INVALID_CUSTOM_INTERVAL_VALUE');
+      }
+      customIntervalValue = body.customIntervalValue;
+    } else if (body.customIntervalValue !== undefined && body.customIntervalValue !== null) {
+      throw new BadRequestException('CUSTOM_INTERVAL_ONLY_FOR_CUSTOM_PERIOD');
+    }
+
     const price = toBigIntAmount(body.price as bigint | number | string | undefined);
     if (price === null || price < 0n) {
       throw new BadRequestException('INVALID_SUBSCRIPTION_PRICE');
@@ -91,7 +113,7 @@ export class SubscriptionsService {
       startsAt = new Date(body.startsAt);
     }
 
-    const currentPeriodEnd = addBillingPeriod(startsAt, billingPeriod);
+    const currentPeriodEnd = addBillingPeriod(startsAt, billingPeriod, customIntervalValue);
 
     return this.db.$transaction(async tx => {
       const company = await tx.company.findFirst({ where: { id: companyId, isActive: true, deletedAt: null }, select: { id: true } });
@@ -120,6 +142,7 @@ export class SubscriptionsService {
           servicePlanId,
           title,
           billingPeriod,
+          customIntervalValue,
           price,
           currency,
           graceDays: graceDays as number,
@@ -147,6 +170,7 @@ export class SubscriptionsService {
             siteId,
             title,
             billingPeriod,
+            customIntervalValue,
             price: toJsonAmount(price),
             graceDays,
             autoSuspendExempt,
@@ -272,7 +296,7 @@ export class SubscriptionsService {
       });
 
       const nextPeriodStart = subscription.currentPeriodEnd;
-      const nextPeriodEnd = addBillingPeriod(nextPeriodStart, subscription.billingPeriod);
+      const nextPeriodEnd = addBillingPeriod(nextPeriodStart, subscription.billingPeriod, subscription.customIntervalValue);
       const updatedSubscription = await tx.serviceSubscription.update({
         where: { id: subscription.id },
         data: {

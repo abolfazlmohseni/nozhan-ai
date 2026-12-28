@@ -1,7 +1,14 @@
 {
     "name": "nozhantech-agency-os",
     "private": true,
+    "workspaces": [
+        "apps/*"
+    ],
     "scripts": {
+        "dev": "npm run dev --workspace=apps/web",
+        "build": "npm run build --workspace=apps/web",
+        "start": "npm run start --workspace=apps/web",
+        "lint": "npm run lint --workspace=apps/web",
         "dev:web": "npm --prefix apps/web run dev",
         "build:web": "npm --prefix apps/web run build",
         "lint:web": "npm --prefix apps/web run lint"

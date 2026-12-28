@@ -145,7 +145,6 @@ export function PortfolioSection({
 
     useEffect(() => {
         let active = true;
-        setLoading(true);
         getPortfolioProjects(activeFilter)
             .then((list) => {
                 if (active) setProjects(list);
@@ -186,7 +185,12 @@ export function PortfolioSection({
                             <button
                                 key={filter.key}
                                 type="button"
-                                onClick={() => setActiveFilter(filter.key)}
+                                onClick={() => {
+                                    if (filter.key !== activeFilter) {
+                                        setLoading(true);
+                                        setActiveFilter(filter.key);
+                                    }
+                                }}
                                 className={cn(
                                     "rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200",
                                     isActive

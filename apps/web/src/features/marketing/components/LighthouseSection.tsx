@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { getHomeConfig } from "../api/marketingApi";
 import { LIGHTHOUSE_METRICS, type LighthouseMetricItem } from "../data/pathsAndMetrics";
 
 function ScoreRingCard({
@@ -91,9 +92,28 @@ export function LighthouseSection({
 }: {
     metrics?: LighthouseMetricItem[];
 }) {
+    const [remoteMetrics, setRemoteMetrics] = useState<LighthouseMetricItem[] | undefined>();
     const [visible, setVisible] = useState(false);
     const sectionRef = useRef<HTMLDivElement | null>(null);
-    const items = metrics?.length ? metrics : LIGHTHOUSE_METRICS;
+
+    useEffect(() => {
+        if (metrics?.length) return;
+        let active = true;
+        getHomeConfig().then((cfg) => {
+            if (active && cfg.lighthouseMetrics?.length) {
+                setRemoteMetrics(cfg.lighthouseMetrics);
+            }
+        });
+        return () => {
+            active = false;
+        };
+    }, [metrics]);
+
+    const items = metrics?.length
+        ? metrics
+        : remoteMetrics?.length
+          ? remoteMetrics
+          : LIGHTHOUSE_METRICS;
 
     useEffect(() => {
         const el = sectionRef.current;

@@ -27,6 +27,7 @@ import { WorkforceModule } from './modules/workforce/workforce.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { SupportModule } from './modules/support/support.module.js';
 import { CmsModule } from './modules/cms/cms.module.js';
+import { CommentsModule } from './modules/comments/comments.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 
 import { validateEnv } from './config/env.validation.js';
@@ -72,6 +73,7 @@ import smsConfig from './config/sms.config.js';
     JobsModule,
     SupportModule,
     CmsModule,
+    CommentsModule,
     HealthModule,
   ],
 

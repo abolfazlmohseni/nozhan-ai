@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { getHomeConfig } from "../api/marketingApi";
 import { PATH_CARDS, type PathCardData } from "../data/pathsAndMetrics";
 
 function PathComparisonCard({ card }: { card: PathCardData }) {
@@ -114,7 +115,24 @@ function PathComparisonCard({ card }: { card: PathCardData }) {
 }
 
 export function TechPathsSection({ cards }: { cards?: PathCardData[] }) {
-    const pathCards = cards?.length ? cards : PATH_CARDS;
+    const [remoteCards, setRemoteCards] = useState<PathCardData[] | undefined>();
+
+    useEffect(() => {
+        if (cards?.length) return;
+        let active = true;
+        getHomeConfig().then((cfg) => {
+            if (active && cfg.pathCards?.length) setRemoteCards(cfg.pathCards);
+        });
+        return () => {
+            active = false;
+        };
+    }, [cards]);
+
+    const pathCards = cards?.length
+        ? cards
+        : remoteCards?.length
+          ? remoteCards
+          : PATH_CARDS;
 
     return (
         <section

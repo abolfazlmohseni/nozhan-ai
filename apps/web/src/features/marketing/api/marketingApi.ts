@@ -1,4 +1,5 @@
 import { apiRequest } from "@/lib/apiClient";
+import { sanitizeHref } from "@/lib/security/url";
 import {
     PORTFOLIO_PROJECTS,
     PRICING_PACKAGES,
@@ -139,7 +140,11 @@ const DEFAULT_FOOTER_CONFIG: FooterConfigData = {
     contact: FOOTER_CONTACT_INFO,
 };
 
-const API_ORIGIN = "http://localhost:3000";
+const API_ORIGIN = (
+    process.env.NEXT_PUBLIC_API_BASE_URL?.trim() || "http://localhost:3000"
+)
+    .replace(/\/+$/, "")
+    .replace(/\/api\/v1$/i, "");
 
 function toApiV1Path(path: string): string {
     if (/^https?:\/\//i.test(path)) return path;
@@ -439,11 +444,17 @@ export async function getFooterConfig(): Promise<FooterConfigData> {
     return {
         servicesLinks:
             Array.isArray(footerObj.servicesLinks) && footerObj.servicesLinks.length > 0
-                ? footerObj.servicesLinks
+                ? footerObj.servicesLinks.map((l) => ({
+                      ...l,
+                      href: sanitizeHref(l.href, "/services"),
+                  }))
                 : DEFAULT_FOOTER_CONFIG.servicesLinks,
         companyLinks:
             Array.isArray(footerObj.companyLinks) && footerObj.companyLinks.length > 0
-                ? footerObj.companyLinks
+                ? footerObj.companyLinks.map((l) => ({
+                      ...l,
+                      href: sanitizeHref(l.href, "/"),
+                  }))
                 : DEFAULT_FOOTER_CONFIG.companyLinks,
         contact:
             (footerObj.contact as typeof FOOTER_CONTACT_INFO) ??
@@ -520,12 +531,13 @@ function normalizePricingPackage(
                 ? merged.name.trim()
                 : base.title;
 
-    const href =
+    const rawHref =
         typeof merged.href === "string" && merged.href.trim()
             ? merged.href.trim()
             : typeof merged.ctaHref === "string" && merged.ctaHref.trim()
                 ? merged.ctaHref.trim()
-                : `/quote?plan=${encodeURIComponent(id)}`;
+                : `/contact?plan=${encodeURIComponent(id)}`;
+    const href = sanitizeHref(rawHref, `/contact?plan=${encodeURIComponent(id)}`);
 
     const features = Array.isArray(merged.features)
         ? merged.features.map((f) => String(f ?? "").trim()).filter(Boolean)

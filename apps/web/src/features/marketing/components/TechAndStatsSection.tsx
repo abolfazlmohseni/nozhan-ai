@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
+import { getHomeConfig } from "../api/marketingApi";
 import {
     STATS_ITEMS,
     TECH_BADGES,
@@ -57,12 +58,35 @@ export function TechAndStatsSection({
     badges?: TechBadgeItem[];
     stats?: StatItem[];
 }) {
+    const [remoteBadges, setRemoteBadges] = useState<TechBadgeItem[] | undefined>();
+    const [remoteStats, setRemoteStats] = useState<StatItem[] | undefined>();
     const [hoveredTech, setHoveredTech] = useState<string | null>(null);
     const [statsVisible, setStatsVisible] = useState(false);
     const statsRef = useRef<HTMLDivElement | null>(null);
 
-    const techList = badges?.length ? badges : TECH_BADGES;
-    const statsList = stats?.length ? stats : STATS_ITEMS;
+    useEffect(() => {
+        if (badges?.length && stats?.length) return;
+        let active = true;
+        getHomeConfig().then((cfg) => {
+            if (!active) return;
+            if (cfg.techBadges?.length) setRemoteBadges(cfg.techBadges);
+            if (cfg.stats?.length) setRemoteStats(cfg.stats);
+        });
+        return () => {
+            active = false;
+        };
+    }, [badges, stats]);
+
+    const techList = badges?.length
+        ? badges
+        : remoteBadges?.length
+          ? remoteBadges
+          : TECH_BADGES;
+    const statsList = stats?.length
+        ? stats
+        : remoteStats?.length
+          ? remoteStats
+          : STATS_ITEMS;
 
     useEffect(() => {
         const el = statsRef.current;

@@ -22,6 +22,7 @@ describe('AuthService.getProfile', () => {
           phone: '+989123456789',
           firstName: 'Ali',
           lastName: 'Rezaei',
+          email: 'ali@example.ir',
           phoneVerifiedAt: new Date(),
           companyMemberships: [
             {
@@ -83,6 +84,7 @@ describe('AuthService.getProfile', () => {
     const service = new AuthService(db as never, {} as never, makeConfig() as never);
     const profile = await service.getProfile('user-1', 'session-1');
 
+    expect(profile.user.email).toBe('ali@example.ir');
     expect(profile.staff?.permissions).toEqual(['catalog.manage', 'sms.events.manage']);
     const proj1 = profile.memberships[0]?.projects.find(p => p.id === 'proj-1');
     const proj2 = profile.memberships[0]?.projects.find(p => p.id === 'proj-2');

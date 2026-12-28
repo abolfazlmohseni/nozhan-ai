@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type MouseEvent } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { ArrowLeft, Camera, Code2, Globe, TrendingUp } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { getServiceOffers } from "../api/servicesApi";
 import {
     SERVICE_OFFER_CARDS,
     type ServiceOfferCardItem,
@@ -112,6 +113,18 @@ function ServiceOfferCard({ item }: { item: ServiceOfferCardItem }) {
 }
 
 export function ServiceOffersSection() {
+    const [offers, setOffers] = useState<ServiceOfferCardItem[]>(SERVICE_OFFER_CARDS);
+
+    useEffect(() => {
+        let active = true;
+        getServiceOffers().then((remote) => {
+            if (active && remote.length > 0) setOffers(remote);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
+
     return (
         <section
             aria-labelledby="service-offers-heading"
@@ -138,7 +151,7 @@ export function ServiceOffersSection() {
 
             {/* گرید ۴ ستونه خدمات */}
             <div className="mt-12 grid grid-cols-1 items-stretch gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {SERVICE_OFFER_CARDS.map((item) => (
+                {offers.map((item) => (
                     <ServiceOfferCard key={item.id} item={item} />
                 ))}
             </div>

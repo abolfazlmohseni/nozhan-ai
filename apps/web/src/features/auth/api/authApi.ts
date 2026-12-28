@@ -1,4 +1,4 @@
-import { apiRequest } from "@/lib/api/client";
+import { apiRequest, setInMemoryAccessToken } from "@/lib/api/client";
 import { ApiClientError } from "@/lib/api/types";
 
 export type OtpChannel = "sms" | "telegram" | "bale";
@@ -110,9 +110,13 @@ export async function verifyLoginOtp(
             skipAuth: true,
         });
 
+        if (res.data?.accessToken) {
+            setInMemoryAccessToken(res.data.accessToken);
+        }
+
         return {
             ok: res.data?.ok ?? true,
-            redirectTo: res.data?.redirectTo ?? "/dashboard",
+            redirectTo: res.data?.redirectTo ?? "/",
             accessToken: res.data?.accessToken,
             message: res.data?.message,
             requestId: res.requestId,

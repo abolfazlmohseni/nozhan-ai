@@ -1,11 +1,13 @@
 "use client";
 
-import { useMemo, useState, type MouseEvent } from "react";
+import { useEffect, useMemo, useState, type MouseEvent } from "react";
 import { Check } from "lucide-react";
 import { cn } from "@/lib/cn";
+import { getServicePlansByCategory } from "../api/servicesApi";
 import {
     SERVICE_CATEGORY_TABS,
     type ServiceCategoryKey,
+    type ServiceCategoryTabItem,
     type ServicePlanCardItem,
 } from "../data/servicePlansData";
 
@@ -125,15 +127,23 @@ function ServicePlanCard({ plan }: { plan: ServicePlanCardItem }) {
 }
 
 export function ServicePlansSection() {
+    const [tabs, setTabs] = useState<ServiceCategoryTabItem[]>(SERVICE_CATEGORY_TABS);
     const [activeTabKey, setActiveTabKey] =
         useState<ServiceCategoryKey>("wordpress");
 
+    useEffect(() => {
+        let active = true;
+        getServicePlansByCategory().then((remote) => {
+            if (active && remote.length > 0) setTabs(remote);
+        });
+        return () => {
+            active = false;
+        };
+    }, []);
+
     const currentCategory = useMemo(() => {
-        return (
-            SERVICE_CATEGORY_TABS.find((tab) => tab.key === activeTabKey) ??
-            SERVICE_CATEGORY_TABS[0]
-        );
-    }, [activeTabKey]);
+        return tabs.find((tab) => tab.key === activeTabKey) ?? tabs[0];
+    }, [tabs, activeTabKey]);
 
     return (
         <section
@@ -166,7 +176,7 @@ export function ServicePlansSection() {
                     aria-label="انتخاب نوع خدمت"
                     className="mx-auto mt-7 inline-flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-slate-200/85 bg-white/85 p-1.5 shadow-xs backdrop-blur-md dark:border-white/10 dark:bg-[#0d1226]/85"
                 >
-                    {SERVICE_CATEGORY_TABS.map((tab) => {
+                    {tabs.map((tab) => {
                         const isSelected = tab.key === activeTabKey;
                         return (
                             <button
