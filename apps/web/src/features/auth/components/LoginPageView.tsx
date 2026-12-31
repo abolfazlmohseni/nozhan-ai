@@ -95,6 +95,8 @@ export function LoginPageView() {
     }>({ x: 0, y: 0, active: false });
 
     const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+    const sendingRef = useRef(false);
+    const verifyingRef = useRef(false);
 
     const mobileValid = useMemo(
         () => isValidIranMobile(mobileDigits),
@@ -156,8 +158,8 @@ export function LoginPageView() {
         }
     }, [step]);
 
-    // تغییر ۴: فقط در صورت ok === true وارد مرحله کد شو
     const handleRequestOtp = async (channel: OtpChannel = "sms") => {
+        if (sendingRef.current) return;
         setErrorMsg(null);
         setErrorRequestId(null);
         setStatusMsg(null);
@@ -169,10 +171,19 @@ export function LoginPageView() {
             return;
         }
 
+        sendingRef.current = true;
         setIsSending(true);
         try {
             const res = await sendLoginOtp(mobileDigits, channel);
             if (!res.ok) {
+                if (res.code === "AUTH_OTP_RESEND_TOO_SOON") {
+                    setCountdown((prev) => (prev > 0 ? prev : 60));
+                    setStep("code");
+                    setStatusMsg(
+                        "کد تأیید به‌تازگی برای این شماره ارسال شده است. اگر پیامک را دریافت کرده‌اید، همان کد ۶ رقمی را وارد کنید."
+                    );
+                    return;
+                }
                 setErrorMsg(res.message || "ارسال کد تأیید ناموفق بود.");
                 setErrorRequestId(res.requestId ?? null);
                 return;
@@ -189,6 +200,7 @@ export function LoginPageView() {
                 );
             }
         } finally {
+            sendingRef.current = false;
             setIsSending(false);
         }
     };
@@ -249,9 +261,9 @@ export function LoginPageView() {
         applyIncomingCode(pasted);
     };
 
-    // تغییر ۵: سینک سشن با refreshMe() و استفاده از replace
     const handleVerifySubmit = async (e: FormEvent) => {
         e.preventDefault();
+        if (verifyingRef.current) return;
         setErrorMsg(null);
         setErrorRequestId(null);
 
@@ -260,6 +272,7 @@ export function LoginPageView() {
             return;
         }
 
+        verifyingRef.current = true;
         setIsVerifying(true);
         try {
             const res = await verifyLoginOtp(mobileDigits, fullOtpCode);
@@ -276,6 +289,7 @@ export function LoginPageView() {
             );
             window.location.replace(target);
         } finally {
+            verifyingRef.current = false;
             setIsVerifying(false);
         }
     };
@@ -487,6 +501,21 @@ export function LoginPageView() {
                                         </span>
                                         <ArrowLeft className="h-4 w-4 stroke-[2.5]" />
                                     </button>
+
+                                    {mobileValid ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setErrorMsg(null);
+                                                setErrorRequestId(null);
+                                                setStatusMsg("کد ۶ رقمی پیامک‌شده به این شماره را وارد کنید.");
+                                                setStep("code");
+                                            }}
+                                            className="mt-2 w-full text-center text-[11px] font-semibold text-[#08738C] underline-offset-4 transition hover:underline dark:text-cyan-400"
+                                        >
+                                            کد پیامک‌شده را دارم
+                                        </button>
+                                    ) : null}
 
                                     <div className="mt-4 flex items-center gap-3">
                                         <span className="h-px flex-1 bg-slate-200/80 dark:bg-white/10" />

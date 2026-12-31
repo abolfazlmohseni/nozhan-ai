@@ -56,7 +56,24 @@ export interface PublicSectionEnvelope<T = unknown> {
     data?: T;
 }
 
+export interface SiteBrandConfig {
+    brandName: string;
+    brandEnglish: string;
+    logoLetter: string;
+    tagline: string;
+    copyright: string;
+}
+
+export const DEFAULT_BRAND_CONFIG: SiteBrandConfig = {
+    brandName: "نوژان تک",
+    brandEnglish: "NOZHAN TECH",
+    logoLetter: "N",
+    tagline: "طراحی و توسعهٔ وب‌سایت با وردپرس و کدنویسی اختصاصی؛ سریع، امن و آمادهٔ فردا.",
+    copyright: "© ۱۴۰۵ نوژان تک. تمامی حقوق محفوظ است.",
+};
+
 export interface FooterConfigData {
+    brand: SiteBrandConfig;
     servicesLinks: FooterLinkItem[];
     companyLinks: FooterLinkItem[];
     contact: typeof FOOTER_CONTACT_INFO;
@@ -116,6 +133,7 @@ export interface HomeConfigData {
     lighthouseMetrics?: LighthouseMetricItem[];
     processSteps?: ProcessStepItem[];
     whyUs?: WhyUsConfigData;
+    brand?: SiteBrandConfig;
     ctaBanner?: {
         title?: string;
         subtitle?: string;
@@ -135,6 +153,7 @@ export interface PublicQuotePayload {
 }
 
 const DEFAULT_FOOTER_CONFIG: FooterConfigData = {
+    brand: DEFAULT_BRAND_CONFIG,
     servicesLinks: FOOTER_SERVICES_LINKS,
     companyLinks: FOOTER_COMPANY_LINKS,
     contact: FOOTER_CONTACT_INFO,
@@ -188,7 +207,11 @@ async function fetchPublic<T>(
 ): Promise<T> {
     const apiPath = toApiV1Path(path);
     try {
-        const raw = await apiRequest<unknown>(apiPath, { method: "GET" });
+        const raw = await apiRequest<unknown>(apiPath, {
+            method: "GET",
+            skipCache: true,
+            cacheTtlMs: 0,
+        });
         if (raw === null || raw === undefined) return fallback;
         return mapper ? mapper(raw) : (raw as T);
     } catch {
@@ -254,18 +277,146 @@ export async function getHomeConfig(): Promise<HomeConfigData> {
             : undefined;
     const seoData = readSection<Record<string, unknown>>("seo");
 
+    const rawBrand = siteData?.brand as Partial<SiteBrandConfig> | undefined;
+    const brand: SiteBrandConfig = {
+        brandName:
+            typeof (rawBrand?.brandName ?? siteData?.brandName) === "string" &&
+            String(rawBrand?.brandName ?? siteData?.brandName).trim()
+                ? String(rawBrand?.brandName ?? siteData?.brandName).trim()
+                : DEFAULT_BRAND_CONFIG.brandName,
+        brandEnglish:
+            typeof (rawBrand?.brandEnglish ?? siteData?.brandEnglish) === "string" &&
+            String(rawBrand?.brandEnglish ?? siteData?.brandEnglish).trim()
+                ? String(rawBrand?.brandEnglish ?? siteData?.brandEnglish).trim()
+                : DEFAULT_BRAND_CONFIG.brandEnglish,
+        logoLetter:
+            typeof (rawBrand?.logoLetter ?? siteData?.logoLetter) === "string" &&
+            String(rawBrand?.logoLetter ?? siteData?.logoLetter).trim()
+                ? String(rawBrand?.logoLetter ?? siteData?.logoLetter).trim().slice(0, 2)
+                : DEFAULT_BRAND_CONFIG.logoLetter,
+        tagline:
+            typeof (rawBrand?.tagline ?? siteData?.tagline) === "string" &&
+            String(rawBrand?.tagline ?? siteData?.tagline).trim()
+                ? String(rawBrand?.tagline ?? siteData?.tagline).trim()
+                : DEFAULT_BRAND_CONFIG.tagline,
+        copyright:
+            typeof (rawBrand?.copyright ?? siteData?.copyright) === "string" &&
+            String(rawBrand?.copyright ?? siteData?.copyright).trim()
+                ? String(rawBrand?.copyright ?? siteData?.copyright).trim()
+                : DEFAULT_BRAND_CONFIG.copyright,
+    };
+
+    const rawAbout = siteData?.about as Record<string, unknown> | undefined;
+    const normalizedAbout: HomeConfigData["about"] | undefined = rawAbout
+        ? {
+              badge: typeof rawAbout.badge === "string" ? rawAbout.badge : undefined,
+              titleLine1:
+                  typeof rawAbout.titleLine1 === "string" && rawAbout.titleLine1.trim()
+                      ? rawAbout.titleLine1
+                      : typeof rawAbout.title === "string" && rawAbout.title.trim()
+                        ? rawAbout.title
+                        : undefined,
+              titleLine2:
+                  typeof rawAbout.titleLine2 === "string"
+                      ? rawAbout.titleLine2
+                      : undefined,
+              description:
+                  typeof rawAbout.description === "string"
+                      ? rawAbout.description
+                      : undefined,
+              features: Array.isArray(rawAbout.features)
+                  ? (rawAbout.features as AboutFeatureItem[])
+                  : undefined,
+              codeSnippet: rawAbout.codeSnippet as
+                  | NonNullable<HomeConfigData["about"]>["codeSnippet"]
+                  | undefined,
+          }
+        : undefined;
+
+    const rawCta = siteData?.ctaBanner as Record<string, unknown> | undefined;
+    const normalizedCta: HomeConfigData["ctaBanner"] | undefined = rawCta
+        ? {
+              title: typeof rawCta.title === "string" && rawCta.title.trim() ? rawCta.title : undefined,
+              subtitle:
+                  typeof rawCta.subtitle === "string" && rawCta.subtitle.trim()
+                      ? rawCta.subtitle
+                      : undefined,
+              ctaLabel:
+                  typeof (rawCta.ctaLabel ?? rawCta.buttonLabel) === "string" &&
+                  String(rawCta.ctaLabel ?? rawCta.buttonLabel).trim()
+                      ? String(rawCta.ctaLabel ?? rawCta.buttonLabel).trim()
+                      : undefined,
+              ctaHref:
+                  typeof (rawCta.ctaHref ?? rawCta.buttonHref) === "string" &&
+                  String(rawCta.ctaHref ?? rawCta.buttonHref).trim()
+                      ? sanitizeHref(String(rawCta.ctaHref ?? rawCta.buttonHref), "/contact")
+                      : undefined,
+          }
+        : undefined;
+
+    const rawStats = Array.isArray(siteData?.stats) ? siteData.stats : undefined;
+    const normalizedStats: StatItem[] | undefined = rawStats?.length
+        ? rawStats.map((entry, idx) => {
+              const base = STATS_ITEMS[idx % STATS_ITEMS.length];
+              const obj = (entry ?? {}) as Record<string, unknown>;
+              const rawVal = obj.value;
+              if (typeof rawVal === "number" && Number.isFinite(rawVal)) {
+                  return {
+                      ...base,
+                      ...(obj as Partial<StatItem>),
+                      id: String(obj.id ?? `stat-${idx}`),
+                      value: rawVal,
+                      label: String(obj.label ?? base.label),
+                  };
+              }
+              const valStr = String(rawVal ?? "").trim();
+              const match = valStr.match(/^([^0-9۰-۹]*)([0-9۰-۹]+)([^0-9۰-۹]*)$/);
+              if (match) {
+                  const engNum = Number(
+                      match[2].replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 1776))
+                  );
+                  return {
+                      ...base,
+                      id: String(obj.id ?? `stat-${idx}`),
+                      prefix: match[1] || undefined,
+                      value: Number.isFinite(engNum) ? engNum : base.value,
+                      suffix: match[3] || undefined,
+                      label: String(obj.label ?? base.label),
+                  };
+              }
+              return {
+                  ...base,
+                  id: String(obj.id ?? `stat-${idx}`),
+                  label: String(obj.label ?? base.label),
+              };
+          })
+        : undefined;
+
+    const normalizedProcessSteps = processSteps?.length
+        ? processSteps.map((step, idx) => {
+              const base = PROCESS_STEPS[idx % PROCESS_STEPS.length];
+              return {
+                  ...base,
+                  ...step,
+                  id: step.id || `process-${idx}`,
+                  stepNumber: step.stepNumber || base.stepNumber,
+              };
+          })
+        : undefined;
+
     return {
         pageSettings: homeSettings,
+        brand,
         hero: heroData,
-        about: (siteData?.about as HomeConfigData["about"]) ?? undefined,
+        about: normalizedAbout,
         techBadges: (siteData?.techBadges as TechBadgeItem[]) ?? undefined,
-        stats: (siteData?.stats as StatItem[]) ?? undefined,
+        stats: normalizedStats,
         pathCards: (siteData?.pathCards as PathCardData[]) ?? undefined,
         lighthouseMetrics:
             (siteData?.lighthouseMetrics as LighthouseMetricItem[]) ?? undefined,
-        processSteps,
+        processSteps: normalizedProcessSteps,
         whyUs: (siteData?.whyUs as WhyUsConfigData) ?? undefined,
-        ctaBanner: (siteData?.ctaBanner as HomeConfigData["ctaBanner"]) ?? undefined,
+        ctaBanner: normalizedCta,
         seo: seoData,
     };
 }
@@ -356,7 +507,11 @@ function normalizePortfolioProject(
     const merged = {
         ...base,
         ...(raw as Partial<PortfolioProjectItem>),
-    } as PortfolioProjectItem & { technologies?: unknown };
+    } as PortfolioProjectItem & {
+        technologies?: unknown;
+        category?: string;
+        categoryId?: string;
+    };
 
     const rawTags = Array.isArray(merged.tags)
         ? merged.tags
@@ -368,32 +523,40 @@ function normalizePortfolioProject(
         .map((t) => String(t ?? "").trim())
         .filter((t) => t.length > 0);
 
-    const slug =
+    const rawSlug =
         typeof merged.slug === "string" && merged.slug.trim()
             ? merged.slug.trim()
-            : `project-${index}`;
+            : typeof merged.id === "string" && merged.id.trim()
+              ? merged.id.trim()
+              : `project-${index}`;
 
     const id =
         typeof merged.id === "string" && merged.id.trim()
             ? merged.id.trim()
-            : `portfolio-${slug}-${index}`;
+            : rawSlug;
 
-    const categories =
+    const singleCat = String(merged.category ?? merged.categoryId ?? "").trim().toLowerCase();
+    const mappedCats =
         Array.isArray(merged.categories) && merged.categories.length > 0
-            ? merged.categories
-            : base.categories ?? ["all"];
+            ? merged.categories.map((c) => String(c).trim().toLowerCase()).filter(Boolean)
+            : singleCat
+              ? [singleCat]
+              : base.categories;
+
+    const validCategories = mappedCats.length > 0 ? mappedCats : (["custom"] as string[]);
 
     return {
         ...merged,
         id,
-        slug,
-        categories,
+        slug: rawSlug,
+        category: validCategories[0],
+        categories: validCategories as Exclude<PortfolioFilterKey, "all">[],
         tags,
     };
 }
 
 export async function getPortfolioProjects(
-    filter: PortfolioFilterKey = "all"
+    filter: string = "all"
 ): Promise<PortfolioProjectItem[]> {
     const raw = await fetchPublic<unknown>("/public/content/portfolio", null);
     const list = extractArray<Record<string, unknown>>(raw, [
@@ -409,17 +572,30 @@ export async function getPortfolioProjects(
         normalizePortfolioProject(item ?? {}, idx)
     );
 
-    if (filter === "all") return items;
-    return items.filter((item) => item.categories?.includes(filter));
+    const normalizedFilter = filter.trim().toLowerCase();
+    if (!normalizedFilter || normalizedFilter === "all") return items;
+    return items.filter(
+        (item) =>
+            item.categories?.some((c) => String(c).toLowerCase() === normalizedFilter) ||
+            String(item.category ?? "").toLowerCase() === normalizedFilter
+    );
 }
 
 export async function getPortfolioBySlug(
     slug: string
 ): Promise<PortfolioProjectItem | null> {
-    return fetchPublic<PortfolioProjectItem | null>(
+    const remote = await fetchPublic<PortfolioProjectItem | null>(
         `/public/portfolio/${encodeURIComponent(slug)}`,
         null,
-        (raw) => unwrapSectionData<PortfolioProjectItem>(raw)
+        (raw) => {
+            const unwrapped = unwrapSectionData<Record<string, unknown>>(raw);
+            return unwrapped ? normalizePortfolioProject(unwrapped, 0) : null;
+        }
+    );
+    if (remote) return remote;
+    const all = await getPortfolioProjects("all");
+    return (
+        all.find((item) => item.slug === slug || item.id === slug) ?? null
     );
 }
 
@@ -439,13 +615,29 @@ function normalizeTestimonial(
     index: number
 ): TestimonialItem {
     const base = TESTIMONIALS_LIST[index % TESTIMONIALS_LIST.length];
+    const author = String(raw.author ?? raw.name ?? base.author).trim() || base.author;
+    const roleParts = [raw.role, raw.company]
+        .map((v) => String(v ?? "").trim())
+        .filter(Boolean);
+    const role = roleParts.length ? roleParts.join(" — ") : base.role;
+    const initial =
+        typeof raw.initial === "string" && raw.initial.trim()
+            ? raw.initial.trim()
+            : author.charAt(0) || base.initial;
+    const ratingNum = Number(raw.rating);
+
     return {
         ...base,
         ...(raw as Partial<TestimonialItem>),
         id:
             typeof raw.id === "string" && raw.id.trim()
                 ? raw.id
-                : `testimonial-${index}-${String(raw.name ?? "item")}`,
+                : `testimonial-${index}-${author}`,
+        author,
+        role,
+        initial,
+        quote: String(raw.quote ?? base.quote),
+        rating: Number.isFinite(ratingNum) && ratingNum >= 1 && ratingNum <= 5 ? Math.round(ratingNum) : base.rating,
     };
 }
 
@@ -457,14 +649,22 @@ function normalizeTeamMember(
     const member = {
         ...base,
         ...(raw as Partial<TeamMemberItem>),
-    } as TeamMemberItem & { linkHref?: string };
+    } as TeamMemberItem & { linkHref?: string; avatarUrl?: string };
+    const name = String(member.name ?? base.name).trim() || base.name;
+    const initial =
+        typeof member.initial === "string" && member.initial.trim()
+            ? member.initial.trim()
+            : name.charAt(0) || base.initial;
 
     return {
         ...member,
         id:
             typeof member.id === "string" && member.id.trim()
                 ? member.id
-                : `team-${index}-${String(member.name ?? "member")}`,
+                : `team-${index}-${name}`,
+        name,
+        initial,
+        email: member.email || base.email,
         linkHref:
             typeof member.linkHref === "string" && member.linkHref.trim()
                 ? member.linkHref
@@ -501,27 +701,66 @@ export async function getFooterConfig(): Promise<FooterConfigData> {
         {}
     );
     const footerObj =
-        (siteSection?.footer as Partial<FooterConfigData>) ?? siteSection;
+        (siteSection?.footer as Record<string, unknown> | undefined) ?? siteSection;
     if (!footerObj || typeof footerObj !== "object") return DEFAULT_FOOTER_CONFIG;
 
+    const rawBrand = siteSection?.brand as Partial<SiteBrandConfig> | undefined;
+    const brand: SiteBrandConfig = {
+        brandName:
+            String(rawBrand?.brandName ?? siteSection?.brandName ?? "").trim() ||
+            DEFAULT_BRAND_CONFIG.brandName,
+        brandEnglish:
+            String(rawBrand?.brandEnglish ?? siteSection?.brandEnglish ?? "").trim() ||
+            DEFAULT_BRAND_CONFIG.brandEnglish,
+        logoLetter:
+            String(rawBrand?.logoLetter ?? siteSection?.logoLetter ?? "").trim().slice(0, 2) ||
+            DEFAULT_BRAND_CONFIG.logoLetter,
+        tagline:
+            String(rawBrand?.tagline ?? siteSection?.tagline ?? "").trim() ||
+            DEFAULT_BRAND_CONFIG.tagline,
+        copyright:
+            String(rawBrand?.copyright ?? siteSection?.copyright ?? "").trim() ||
+            DEFAULT_BRAND_CONFIG.copyright,
+    };
+
+    const rawContact = (footerObj.contact ?? {}) as Record<string, unknown>;
+    const phoneRaw = String(rawContact.phoneDisplay ?? rawContact.phone ?? "").trim();
+    const phoneDigits = phoneRaw.replace(/[^\d+]/g, "");
+    const contact = {
+        phoneDisplay: phoneRaw || FOOTER_CONTACT_INFO.phoneDisplay,
+        phoneHref:
+            typeof rawContact.phoneHref === "string" && rawContact.phoneHref.trim()
+                ? rawContact.phoneHref.trim()
+                : phoneDigits
+                  ? `tel:${phoneDigits}`
+                  : FOOTER_CONTACT_INFO.phoneHref,
+        email:
+            String(rawContact.email ?? "").trim() || FOOTER_CONTACT_INFO.email,
+        location:
+            String(rawContact.location ?? rawContact.address ?? "").trim() ||
+            FOOTER_CONTACT_INFO.location,
+    };
+
+    const rawServicesLinks = footerObj.servicesLinks as FooterLinkItem[] | undefined;
+    const rawCompanyLinks = footerObj.companyLinks as FooterLinkItem[] | undefined;
+
     return {
+        brand,
         servicesLinks:
-            Array.isArray(footerObj.servicesLinks) && footerObj.servicesLinks.length > 0
-                ? footerObj.servicesLinks.map((l) => ({
+            Array.isArray(rawServicesLinks) && rawServicesLinks.length > 0
+                ? rawServicesLinks.map((l) => ({
                       ...l,
                       href: sanitizeHref(l.href, "/services"),
                   }))
                 : DEFAULT_FOOTER_CONFIG.servicesLinks,
         companyLinks:
-            Array.isArray(footerObj.companyLinks) && footerObj.companyLinks.length > 0
-                ? footerObj.companyLinks.map((l) => ({
+            Array.isArray(rawCompanyLinks) && rawCompanyLinks.length > 0
+                ? rawCompanyLinks.map((l) => ({
                       ...l,
                       href: sanitizeHref(l.href, "/"),
                   }))
                 : DEFAULT_FOOTER_CONFIG.companyLinks,
-        contact:
-            (footerObj.contact as typeof FOOTER_CONTACT_INFO) ??
-            DEFAULT_FOOTER_CONFIG.contact,
+        contact,
     };
 }
 

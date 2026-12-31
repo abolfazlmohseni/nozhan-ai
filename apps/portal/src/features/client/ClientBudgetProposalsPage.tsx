@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CheckCircle2, RefreshCw, WalletCards, XCircle } from "lucide-react";
 import { extractItems, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
+import { resolvePortalError } from "../../shared/api/errorMessages";
 import { useAuth } from "../../shared/auth/authContext";
 import { useBusy } from "../../shared/hooks/useBusy";
 import { BUDGET_PROPOSAL_STATUS_LABELS } from "../../shared/constants/billing";
@@ -39,7 +40,7 @@ export default function ClientBudgetProposalsPage() {
             const res = await portalApi<unknown>(API.projects.budgetProposals(activeProjectId));
             setProposals(extractItems(res));
         } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در دریافت پروپوزال‌های هزینه" });
+            setFeedback({ type: "error", text: resolvePortalError(err, "خطا در دریافت پروپوزال‌های هزینه") });
         } finally {
             setLoading(false);
         }
@@ -74,7 +75,7 @@ export default function ClientBudgetProposalsPage() {
                 });
                 await load();
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت تصمیم" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در ثبت تصمیم") });
             }
         });
     };
@@ -143,19 +144,56 @@ export default function ClientBudgetProposalsPage() {
                                             </div>
                                         )}
                                     </div>
-                                    {Boolean(p.summary) && (
-                                        <p className="text-sm leading-7 text-slate-600 dark:text-slate-300">{String(p.summary)}</p>
+                                    {(Boolean(p.description) || Boolean(p.summary)) && (
+                                        <p className="text-sm leading-7 text-zinc-600 dark:text-zinc-300">
+                                            {String(p.description ?? p.summary)}
+                                        </p>
+                                    )}
+                                    {Boolean(p.periodLabel) && (
+                                        <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                                            دوره: {String(p.periodLabel)}
+                                        </p>
                                     )}
                                     {items.length > 0 && (
                                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                             {items.map((item, idx) => (
-                                                <div key={idx} className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 text-xs dark:border-white/10 dark:bg-white/[0.02]">
-                                                    <p className="font-bold text-slate-800 dark:text-slate-100">{String(item.title ?? "")}</p>
-                                                    <p className="mt-1 text-slate-500">
+                                                <div key={idx} className="rounded-xl border border-[var(--border-card)] bg-zinc-50/70 p-3 text-xs dark:bg-white/[0.02]">
+                                                    <p className="font-bold text-zinc-900 dark:text-zinc-100">{String(item.title ?? "")}</p>
+                                                    {(Boolean(item.mediaName) || Boolean(item.targetUrl)) && (
+                                                        <p className="mt-0.5 text-zinc-500 dark:text-zinc-400">
+                                                            {String(item.mediaName ?? "")}
+                                                            {item.mediaName && item.targetUrl ? " — " : ""}
+                                                            {Boolean(item.targetUrl) && (
+                                                                <span dir="ltr">{String(item.targetUrl)}</span>
+                                                            )}
+                                                        </p>
+                                                    )}
+                                                    <p className="mt-1 text-zinc-500 dark:text-zinc-400">
                                                         تعداد: {String(item.qty ?? 1)} × {Number(item.unitPrice ?? 0).toLocaleString("fa-IR")} ریال
                                                     </p>
                                                 </div>
                                             ))}
+                                        </div>
+                                    )}
+                                    {Boolean(p.executionReportText) && (
+                                        <div className="space-y-1.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-xs text-emerald-900 dark:text-emerald-200">
+                                            <p className="font-bold">گزارش اجرای نهایی:</p>
+                                            <p className="leading-6">{String(p.executionReportText)}</p>
+                                            {Array.isArray(p.publishedUrls) && p.publishedUrls.length > 0 && (
+                                                <div className="flex flex-wrap gap-3 pt-1">
+                                                    {(p.publishedUrls as Array<Record<string, unknown>>).map((link, lIdx) => (
+                                                        <a
+                                                            key={lIdx}
+                                                            href={String(link.url ?? "#")}
+                                                            target="_blank"
+                                                            rel="noreferrer"
+                                                            className="underline underline-offset-4 hover:opacity-80"
+                                                        >
+                                                            {String(link.title ?? link.url ?? "مشاهده لینک")}
+                                                        </a>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </div>
                                     )}
                                 </div>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { CalendarClock, Pause, Play, PlusCircle, RefreshCw } from "lucide-react";
 import { extractItems, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
+import { resolvePortalError } from "../../shared/api/errorMessages";
 import { useAuth } from "../../shared/auth/authContext";
 import { useBusy } from "../../shared/hooks/useBusy";
 import { BILLING_PERIOD_OPTIONS, formatBillingPeriod } from "../../shared/constants/billing";
@@ -35,6 +36,8 @@ export default function AdminSubscriptionsPage() {
     const [customIntervalValue, setCustomIntervalValue] = useState("30");
     const [price, setPrice] = useState("0");
     const [graceDays, setGraceDays] = useState("7");
+    const [startsAt, setStartsAt] = useState("");
+    const [autoSuspendExempt, setAutoSuspendExempt] = useState(false);
 
     const isCustom = billingPeriod === "CUSTOM_DAYS" || billingPeriod === "CUSTOM_MONTHS";
 
@@ -52,7 +55,7 @@ export default function AdminSubscriptionsPage() {
             setSubscriptions([]);
             setFeedback({
                 type: "error",
-                text: err instanceof Error ? err.message : "خطا در دریافت اشتراک‌های این شرکت",
+                text: resolvePortalError(err, "خطا در دریافت اشتراک‌های این شرکت"),
             });
         } finally {
             setLoading(false);
@@ -80,6 +83,8 @@ export default function AdminSubscriptionsPage() {
                 if (projectId) payload.projectId = projectId;
                 if (servicePlanId) payload.servicePlanId = servicePlanId;
                 if (isCustom) payload.customIntervalValue = Number(customIntervalValue);
+                if (startsAt) payload.startsAt = new Date(`${startsAt}T00:00:00.000Z`).toISOString();
+                if (autoSuspendExempt) payload.autoSuspendExempt = true;
 
                 const created = await portalApi<Record<string, unknown>>(API.admin.subscriptions, {
                     method: "POST",
@@ -89,10 +94,12 @@ export default function AdminSubscriptionsPage() {
                     setSubscriptions((prev) => [created, ...prev.filter((x) => x.id !== created.id)]);
                 }
                 setTitle("");
+                setStartsAt("");
+                setAutoSuspendExempt(false);
                 setFeedback({ type: "success", text: "اشتراک دوره‌ای جدید ایجاد شد." });
                 await load(companyId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ایجاد اشتراک" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در ایجاد اشتراک") });
             }
         });
     };
@@ -118,7 +125,7 @@ export default function AdminSubscriptionsPage() {
                 });
                 await load(companyId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در عملیات اشتراک" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در عملیات اشتراک") });
             }
         });
     };
@@ -199,8 +206,20 @@ export default function AdminSubscriptionsPage() {
                         <Field label="مهلت پرداخت (روز)">
                             <Input type="number" min={0} max={90} value={graceDays} onChange={(e) => setGraceDays(e.target.value)} dir="ltr" />
                         </Field>
+                        <Field label="تاریخ شروع (اختیاری)">
+                            <Input type="date" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} dir="ltr" />
+                        </Field>
                     </div>
-                    <div className="flex justify-end">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-200">
+                            <input
+                                type="checkbox"
+                                checked={autoSuspendExempt}
+                                onChange={(e) => setAutoSuspendExempt(e.target.checked)}
+                                className="h-4 w-4 accent-zinc-900 dark:accent-white"
+                            />
+                            معاف از تعلیق خودکار در صورت تاخیر پرداخت
+                        </label>
                         <Button type="submit" disabled={!companyId} loading={isBusy("create-sub")}>
                             ایجاد اشتراک
                         </Button>

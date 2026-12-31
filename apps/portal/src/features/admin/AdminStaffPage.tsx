@@ -7,12 +7,14 @@ import { useBusy } from "../../shared/hooks/useBusy";
 import { notifyEntityChanged } from "../../shared/components/Pickers";
 import {
     Button,
+    DataTable,
     EmptyState,
     FeedbackBanner,
     Field,
     GlassCard,
     Input,
     LoadingInline,
+    Modal,
     SectionHeader,
     StatusBadge,
 } from "../../shared/components/UiPrimitives";
@@ -20,6 +22,7 @@ import {
 export default function AdminStaffPage() {
     const [staff, setStaff] = useState<Array<Record<string, unknown>>>([]);
     const [loading, setLoading] = useState(true);
+    const [addOpen, setAddOpen] = useState(false);
     const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
     const { isBusy, run } = useBusy();
 
@@ -70,6 +73,7 @@ export default function AdminStaffPage() {
                 setEmail("");
                 setSpecialty("");
                 setEmployeeCode("");
+                setAddOpen(false);
                 setFeedback({ type: "success", text: "پرسنل جدید با موفقیت ثبت شد." });
                 notifyEntityChanged("staff");
                 await load();
@@ -93,6 +97,10 @@ export default function AdminStaffPage() {
                             <RefreshCw className="h-4 w-4" />
                             بروزرسانی
                         </Button>
+                        <Button size="sm" onClick={() => setAddOpen(true)}>
+                            <UserPlus className="h-4 w-4" />
+                            ثبت پرسنل جدید
+                        </Button>
                     </div>
                 }
             />
@@ -101,84 +109,94 @@ export default function AdminStaffPage() {
                 <FeedbackBanner type={feedback.type} message={feedback.text} onDismiss={() => setFeedback(null)} />
             )}
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-                <GlassCard className="xl:col-span-2">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
-                        <UserPlus className="h-5 w-5 text-[#08738C] dark:text-cyan-400" />
-                        ثبت پرسنل جدید
-                    </h2>
-                    <form onSubmit={handleCreate} className="space-y-4">
-                        <Field label="شماره موبایل" hint="با فرمت 09xxxxxxxxx">
-                            <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09123456789" dir="ltr" required />
-                        </Field>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <Field label="نام">
-                                <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-                            </Field>
-                            <Field label="نام خانوادگی">
-                                <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
-                            </Field>
-                        </div>
-                        <Field label="تخصص (اختیاری)">
-                            <Input value={specialty} onChange={(e) => setSpecialty(e.target.value)} placeholder="مثلاً: توسعه‌دهنده فرانت‌اند" />
-                        </Field>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            <Field label="ایمیل (اختیاری)">
-                                <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
-                            </Field>
-                            <Field label="کد پرسنلی (اختیاری)">
-                                <Input value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} placeholder="EMP-101" dir="ltr" />
-                            </Field>
-                        </div>
-                        <Button type="submit" loading={isBusy("create-staff")} className="w-full">
-                            ثبت پرسنل
-                        </Button>
-                    </form>
-                </GlassCard>
-
-                <GlassCard className="xl:col-span-3">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
-                        <Users className="h-5 w-5 text-[#08738C] dark:text-cyan-400" />
+            <GlassCard>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
+                        <Users className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
                         فهرست پرسنل ({staff.length})
                     </h2>
-                    {loading ? (
-                        <LoadingInline />
-                    ) : staff.length === 0 ? (
-                        <EmptyState title="پرسنلی یافت نشد" />
-                    ) : (
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {staff.map((s) => {
-                                const id = String(s.id ?? "");
-                                const user = (s.user ?? {}) as Record<string, unknown>;
-                                const name =
-                                    [user.firstName, user.lastName].filter(Boolean).join(" ") ||
-                                    String(s.fullName ?? user.phone ?? s.employeeCode ?? id);
-                                return (
-                                    <div key={id} className="rounded-2xl border border-slate-200/70 bg-white/60 p-4 dark:border-white/10 dark:bg-white/[0.03]">
-                                        <div className="flex items-start justify-between gap-2">
-                                            <div>
-                                                <p className="text-sm font-black text-slate-900 dark:text-white">{name}</p>
-                                                <p className="mt-0.5 text-xs text-slate-500" dir="ltr">{String(user.phone ?? "")}</p>
-                                            </div>
-                                            <StatusBadge status={s.isActive === false ? "SUSPENDED" : "ACTIVE"} />
-                                        </div>
-                                        <div className="mt-2 flex flex-wrap gap-2 text-xs text-slate-600 dark:text-slate-300">
-                                            {Boolean(s.specialty) && (
-                                                <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-semibold dark:bg-white/10">
-                                                    {String(s.specialty)}
-                                                </span>
-                                            )}
-                                            {Boolean(s.employeeCode) && (
-                                                <span className="text-slate-400" dir="ltr">{String(s.employeeCode)}</span>
-                                            )}
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </GlassCard>
-            </div>
+                </div>
+                {loading ? (
+                    <LoadingInline />
+                ) : staff.length === 0 ? (
+                    <EmptyState
+                        title="پرسنلی یافت نشد"
+                        description="با کلیک روی دکمه «ثبت پرسنل جدید» اولین عضو تیم را اضافه کنید."
+                        action={
+                            <Button size="sm" onClick={() => setAddOpen(true)}>
+                                <UserPlus className="h-4 w-4" />
+                                ثبت پرسنل جدید
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <DataTable headers={["نام و نام خانوادگی", "شماره موبایل", "کد پرسنلی", "تخصص", "ایمیل", "وضعیت"]}>
+                        {staff.map((s) => {
+                            const id = String(s.id ?? "");
+                            const user = (s.user ?? {}) as Record<string, unknown>;
+                            const name =
+                                [user.firstName, user.lastName].filter(Boolean).join(" ") ||
+                                String(s.fullName ?? user.phone ?? s.employeeCode ?? id);
+                            return (
+                                <tr key={id} className="transition hover:bg-zinc-900/[0.02] dark:hover:bg-white/[0.02]">
+                                    <td className="px-4 py-3 font-bold text-zinc-900 dark:text-white">{name}</td>
+                                    <td className="px-4 py-3 font-mono text-xs text-zinc-600 dark:text-zinc-300" dir="ltr">
+                                        {String(user.phone ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3 font-mono text-xs text-zinc-500 dark:text-zinc-400" dir="ltr">
+                                        {String(s.employeeCode ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3 text-xs text-zinc-700 dark:text-zinc-300">
+                                        {String(s.specialty ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3 font-mono text-xs text-zinc-500 dark:text-zinc-400" dir="ltr">
+                                        {String(user.email ?? s.email ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <StatusBadge status={s.isActive === false ? "SUSPENDED" : "ACTIVE"} />
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </DataTable>
+                )}
+            </GlassCard>
+
+            <Modal open={addOpen} onClose={() => setAddOpen(false)} title="ثبت پرسنل جدید">
+                <form onSubmit={handleCreate} className="space-y-4">
+                    <Field label="شماره موبایل" hint="با فرمت 09xxxxxxxxx">
+                        <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09123456789" dir="ltr" required />
+                    </Field>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <Field label="نام">
+                            <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                        </Field>
+                        <Field label="نام خانوادگی">
+                            <Input value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                        </Field>
+                    </div>
+                    <Field label="تخصص (اختیاری)">
+                        <Input value={specialty} onChange={(e) => setSpecialty(e.target.value)} placeholder="مثلاً: توسعه‌دهنده فرانت‌اند" />
+                    </Field>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <Field label="ایمیل (اختیاری)">
+                            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} dir="ltr" />
+                        </Field>
+                        <Field label="کد پرسنلی (اختیاری)">
+                            <Input value={employeeCode} onChange={(e) => setEmployeeCode(e.target.value)} placeholder="EMP-101" dir="ltr" />
+                        </Field>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>
+                            انصراف
+                        </Button>
+                        <Button type="submit" loading={isBusy("create-staff")}>
+                            <UserPlus className="h-4 w-4" />
+                            ثبت پرسنل
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
         </div>
     );
 }

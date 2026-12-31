@@ -458,10 +458,36 @@ export default function AdminPublicContentPage() {
                                 {contentKey === "site" && (
                                     <div className="space-y-6">
                                         <div className="space-y-3 rounded-2xl border border-[var(--border-card)] p-4">
+                                            <h3 className="text-sm font-black text-zinc-900 dark:text-white">هویت برند (هدر و فوتر)</h3>
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                                <Field label="نام برند (فارسی)">
+                                                    <Input value={str(asRec(site.brand).brandName ?? site.brandName)} onChange={(e) => setSite({ ...site, brand: { ...asRec(site.brand), brandName: e.target.value } })} placeholder="نوژان تک" />
+                                                </Field>
+                                                <Field label="نام انگلیسی برند">
+                                                    <Input value={str(asRec(site.brand).brandEnglish ?? site.brandEnglish)} onChange={(e) => setSite({ ...site, brand: { ...asRec(site.brand), brandEnglish: e.target.value } })} placeholder="NOZHAN TECH" dir="ltr" />
+                                                </Field>
+                                                <Field label="حرف لوگو (۱-۲ کاراکتر)">
+                                                    <Input value={str(asRec(site.brand).logoLetter ?? site.logoLetter)} onChange={(e) => setSite({ ...site, brand: { ...asRec(site.brand), logoLetter: e.target.value } })} placeholder="N" dir="ltr" />
+                                                </Field>
+                                                <div className="sm:col-span-2">
+                                                    <Field label="شعار / توضیح کوتاه فوتر">
+                                                        <Input value={str(asRec(site.brand).tagline ?? site.tagline)} onChange={(e) => setSite({ ...site, brand: { ...asRec(site.brand), tagline: e.target.value } })} placeholder="طراحی و توسعهٔ وب‌سایت..." />
+                                                    </Field>
+                                                </div>
+                                                <Field label="متن کپی‌رایت">
+                                                    <Input value={str(asRec(site.brand).copyright ?? site.copyright)} onChange={(e) => setSite({ ...site, brand: { ...asRec(site.brand), copyright: e.target.value } })} placeholder="© ۱۴۰۵ نوژان تک. تمامی حقوق محفوظ است." />
+                                                </Field>
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-3 rounded-2xl border border-[var(--border-card)] p-4">
                                             <h3 className="text-sm font-black text-zinc-900 dark:text-white">بخش درباره ما (صفحه اصلی)</h3>
                                             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                                                <Field label="تیتر بخش">
-                                                    <Input value={str(siteAbout.title)} onChange={(e) => setSite({ ...site, about: { ...siteAbout, title: e.target.value } })} />
+                                                <Field label="تیتر خط اول">
+                                                    <Input value={str(siteAbout.titleLine1 ?? siteAbout.title)} onChange={(e) => setSite({ ...site, about: { ...siteAbout, titleLine1: e.target.value, title: e.target.value } })} />
+                                                </Field>
+                                                <Field label="تیتر خط دوم (اختیاری)">
+                                                    <Input value={str(siteAbout.titleLine2)} onChange={(e) => setSite({ ...site, about: { ...siteAbout, titleLine2: e.target.value } })} />
                                                 </Field>
                                                 <Field label="تیتر فرعی / برچسب">
                                                     <Input value={str(siteAbout.badge)} onChange={(e) => setSite({ ...site, about: { ...siteAbout, badge: e.target.value } })} />

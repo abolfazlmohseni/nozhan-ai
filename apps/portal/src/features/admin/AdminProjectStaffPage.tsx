@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, ClipboardList, PlusCircle, RefreshCw, UserPlus } from "lucide-react";
+import { CheckCircle2, ClipboardList, PlusCircle, RefreshCw, RotateCcw, UserPlus } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { extractItems, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
+import { resolvePortalError } from "../../shared/api/errorMessages";
 import { useAuth } from "../../shared/auth/authContext";
 import { useBusy } from "../../shared/hooks/useBusy";
 import {
@@ -19,6 +20,7 @@ import {
     GlassCard,
     Input,
     LoadingInline,
+    Modal,
     SectionHeader,
     Select,
     StatusBadge,
@@ -35,6 +37,14 @@ const PROJECT_STAFF_ROLES = [
     { value: "ACCOUNTANT", label: "حسابدار" },
     { value: "SALES", label: "فروش" },
 ];
+
+const TASK_STATUS_HINTS: Record<string, string> = {
+    QUEUED: "در انتظار شروع و ارسال توسط پرسنل",
+    IN_PROGRESS: "در حال انجام توسط پرسنل",
+    MANAGER_CHANGES_REQUESTED: "جهت اصلاح به پرسنل ارجاع شده است",
+    AWAITING_CLIENT_REVIEW: "در انتظار تایید نهایی مشتری",
+    APPROVED_COMPLETED: "تکمیل و تایید شده",
+};
 
 export default function AdminProjectStaffPage() {
     const [params] = useSearchParams();
@@ -57,6 +67,15 @@ export default function AdminProjectStaffPage() {
     const [taskDesc, setTaskDesc] = useState("");
     const [taskAssigneeId, setTaskAssigneeId] = useState("");
     const [taskClientVisible, setTaskClientVisible] = useState(true);
+
+    const [reviewTarget, setReviewTarget] = useState<{
+        id: string;
+        title: string;
+        decision: "APPROVE" | "REJECT";
+        notifyClientAfterApproval: boolean;
+    } | null>(null);
+    const [reviewNote, setReviewNote] = useState("");
+    const [reviewError, setReviewError] = useState<string | null>(null);
 
     const load = useCallback(async (pid: string) => {
         if (!pid) {
@@ -98,7 +117,7 @@ export default function AdminProjectStaffPage() {
                 setFeedback({ type: "success", text: "پرسنل به پروژه تخصیص داده شد." });
                 await load(projectId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در تخصیص پرسنل" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در تخصیص پرسنل") });
             }
         });
     };
@@ -132,22 +151,60 @@ export default function AdminProjectStaffPage() {
                 setFeedback({ type: "success", text: "تسک جدید در صف پرسنل پروژه ثبت شد." });
                 await load(projectId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت تسک" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در ثبت تسک") });
             }
         });
     };
 
-    const handleReviewTask = async (tid: string, decision: "APPROVE" | "REJECT") => {
-        await run(`review-${tid}-${decision}`, async () => {
+    const openReviewModal = (
+        task: Record<string, unknown>,
+        decision: "APPROVE" | "REJECT"
+    ) => {
+        setReviewTarget({
+            id: String(task.id ?? ""),
+            title: String(task.title ?? ""),
+            decision,
+            notifyClientAfterApproval: Boolean(task.notifyClientAfterApproval ?? task.isClientVisible),
+        });
+        setReviewNote("");
+        setReviewError(null);
+    };
+
+    const handleSubmitReview = async (e: FormEvent) => {
+        e.preventDefault();
+        if (!reviewTarget) return;
+        const trimmedNote = reviewNote.trim();
+        if (reviewTarget.decision === "REJECT" && !trimmedNote) {
+            setReviewError("برای برگشت دادن تسک جهت اصلاح، ثبت دلیل الزامی است.");
+            return;
+        }
+        setReviewError(null);
+        const { id, decision, notifyClientAfterApproval } = reviewTarget;
+        await run(`review-${id}-${decision}`, async () => {
             try {
-                await portalApi(API.admin.reviewTask(tid), {
+                const payload: Record<string, unknown> = { decision };
+                if (trimmedNote) payload.note = trimmedNote;
+                if (decision === "APPROVE") {
+                    payload.notifyClientAfterApproval = notifyClientAfterApproval;
+                }
+                await portalApi(API.admin.reviewTask(id), {
                     method: "POST",
-                    body: JSON.stringify({ decision }),
+                    body: JSON.stringify(payload),
                 });
-                setFeedback({ type: "success", text: decision === "APPROVE" ? "تسک تایید شد." : "تسک جهت اصلاح برگشت داده شد." });
+                setReviewTarget(null);
+                setReviewNote("");
+                setFeedback({
+                    type: "success",
+                    text:
+                        decision === "APPROVE"
+                            ? notifyClientAfterApproval
+                                ? "تسک تایید شد و برای بررسی نهایی مشتری ارسال گردید."
+                                : "تسک تایید و تکمیل داخلی شد."
+                            : "تسک با یادداشت اصلاحی به پرسنل برگشت داده شد.",
+                });
                 await load(projectId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در بررسی تسک" });
+                setReviewError(resolvePortalError(err, "خطا در بررسی تسک"));
             }
         });
     };
@@ -281,34 +338,54 @@ export default function AdminProjectStaffPage() {
                     <div className="space-y-3">
                         {tasks.map((t, i) => {
                             const tid = String(t.id ?? i);
+                            const status = String(t.status ?? "QUEUED");
+                            const canReview = status === "PENDING_MANAGER_REVIEW";
+                            const latestNote =
+                                typeof t.latestFeedbackNote === "string" && t.latestFeedbackNote.trim()
+                                    ? t.latestFeedbackNote.trim()
+                                    : null;
+                            const statusHint = TASK_STATUS_HINTS[status];
+
                             return (
                                 <div key={tid} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-card)] bg-zinc-50/80 p-4 dark:bg-white/[0.025]">
-                                    <div>
+                                    <div className="min-w-0 space-y-1">
                                         <p className="text-sm font-black text-zinc-900 dark:text-white">{String(t.title ?? tid)}</p>
-                                        <div className="mt-1 flex flex-wrap items-center gap-2">
-                                            <StatusBadge status={String(t.status ?? "QUEUED")} />
+                                        <div className="flex flex-wrap items-center gap-2.5">
+                                            <StatusBadge status={status} />
                                             {Boolean(t.notifyClientAfterApproval ?? t.isClientVisible) && (
                                                 <span className="text-[11px] font-semibold text-zinc-600 dark:text-zinc-300">نمایش برای مشتری</span>
                                             )}
                                         </div>
+                                        {latestNote && (
+                                            <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+                                                آخرین یادداشت: {latestNote}
+                                            </p>
+                                        )}
                                     </div>
-                                    <div className="flex flex-wrap gap-2">
-                                        <Button
-                                            size="sm"
-                                            loading={isBusy(`review-${tid}-APPROVE`)}
-                                            onClick={() => void handleReviewTask(tid, "APPROVE")}
-                                        >
-                                            <CheckCircle2 className="h-3.5 w-3.5" />
-                                            تایید
-                                        </Button>
-                                        <Button
-                                            size="sm"
-                                            variant="danger"
-                                            loading={isBusy(`review-${tid}-REJECT`)}
-                                            onClick={() => void handleReviewTask(tid, "REJECT")}
-                                        >
-                                            برگشت
-                                        </Button>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        {canReview ? (
+                                            <>
+                                                <Button
+                                                    size="sm"
+                                                    onClick={() => openReviewModal(t, "APPROVE")}
+                                                >
+                                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                                    تایید
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    variant="danger"
+                                                    onClick={() => openReviewModal(t, "REJECT")}
+                                                >
+                                                    <RotateCcw className="h-3.5 w-3.5" />
+                                                    برگشت
+                                                </Button>
+                                            </>
+                                        ) : (
+                                            <span className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
+                                                {statusHint ?? "قابل بررسی پس از ارسال پرسنل"}
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                             );
@@ -316,6 +393,81 @@ export default function AdminProjectStaffPage() {
                     </div>
                 )}
             </GlassCard>
+
+            <Modal
+                open={Boolean(reviewTarget)}
+                onClose={() => setReviewTarget(null)}
+                title={
+                    reviewTarget?.decision === "APPROVE"
+                        ? "تایید تسک انجام‌شده"
+                        : "برگشت تسک جهت اصلاح"
+                }
+            >
+                <form onSubmit={handleSubmitReview} className="space-y-4">
+                    {reviewError && (
+                        <FeedbackBanner
+                            type="error"
+                            message={reviewError}
+                            onDismiss={() => setReviewError(null)}
+                        />
+                    )}
+                    {reviewTarget && (
+                        <p className="text-xs font-bold text-zinc-600 dark:text-zinc-300">
+                            تسک: <span className="text-zinc-950 dark:text-white">{reviewTarget.title}</span>
+                        </p>
+                    )}
+                    {reviewTarget?.decision === "APPROVE" && (
+                        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[var(--border-card)] bg-zinc-50/70 p-3 text-xs font-bold text-zinc-700 dark:bg-white/[0.03] dark:text-zinc-200">
+                            <input
+                                type="checkbox"
+                                checked={reviewTarget.notifyClientAfterApproval}
+                                onChange={(e) =>
+                                    setReviewTarget({
+                                        ...reviewTarget,
+                                        notifyClientAfterApproval: e.target.checked,
+                                    })
+                                }
+                                className="h-4 w-4 accent-zinc-900 dark:accent-white"
+                            />
+                            پس از تایید، برای مشاهده و تایید مشتری ارسال شود (در غیر این صورت تکمیل داخلی می‌شود)
+                        </label>
+                    )}
+                    <Field
+                        label={
+                            reviewTarget?.decision === "REJECT"
+                                ? "دلیل برگشت و موارد نیازمند اصلاح *"
+                                : "یادداشت مدیر (اختیاری)"
+                        }
+                    >
+                        <Textarea
+                            value={reviewNote}
+                            onChange={(e) => setReviewNote(e.target.value)}
+                            required={reviewTarget?.decision === "REJECT"}
+                            placeholder={
+                                reviewTarget?.decision === "REJECT"
+                                    ? "موارد ناقص یا اصلاحات مورد نیاز را برای پرسنل بنویسید..."
+                                    : "توضیح اختیاری..."
+                            }
+                        />
+                    </Field>
+                    <div className="flex justify-end gap-2">
+                        <Button variant="secondary" type="button" onClick={() => setReviewTarget(null)}>
+                            انصراف
+                        </Button>
+                        <Button
+                            type="submit"
+                            variant={reviewTarget?.decision === "REJECT" ? "danger" : "primary"}
+                            disabled={reviewTarget?.decision === "REJECT" && !reviewNote.trim()}
+                            loading={Boolean(
+                                reviewTarget &&
+                                    isBusy(`review-${reviewTarget.id}-${reviewTarget.decision}`)
+                            )}
+                        >
+                            {reviewTarget?.decision === "APPROVE" ? "ثبت تایید" : "ارسال جهت اصلاح"}
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
         </div>
     );
 }

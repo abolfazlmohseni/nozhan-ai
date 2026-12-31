@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { PlusCircle, RefreshCw, Tags, Trash2 } from "lucide-react";
+import { Layers, PlusCircle, RefreshCw, Tags, Trash2 } from "lucide-react";
 import { extractItems, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { useBusy } from "../../shared/hooks/useBusy";
@@ -7,12 +7,14 @@ import { slugifyLatin } from "../../shared/constants/billing";
 import { ServiceSelect } from "../../shared/components/Pickers";
 import {
     Button,
+    DataTable,
     EmptyState,
     FeedbackBanner,
     Field,
     GlassCard,
     Input,
     LoadingInline,
+    Modal,
     SectionHeader,
     Textarea,
 } from "../../shared/components/UiPrimitives";
@@ -38,6 +40,8 @@ export default function AdminCategoriesPage() {
     const [categories, setCategories] = useState<Array<Record<string, unknown>>>([]);
     const [capabilities, setCapabilities] = useState<Array<Record<string, unknown>>>([]);
     const [loading, setLoading] = useState(false);
+    const [catModalOpen, setCatModalOpen] = useState(false);
+    const [capModalOpen, setCapModalOpen] = useState(false);
     const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
     const { isBusy, run } = useBusy();
 
@@ -99,6 +103,7 @@ export default function AdminCategoriesPage() {
                 setCatName("");
                 setCatSlug("");
                 setCatDesc("");
+                setCatModalOpen(false);
                 setFeedback({ type: "success", text: "دسته‌بندی جدید ایجاد شد." });
                 await load(serviceId);
             } catch (err) {
@@ -134,6 +139,7 @@ export default function AdminCategoriesPage() {
                 setCapName("");
                 setCapCode("");
                 setCapPrice("0");
+                setCapModalOpen(false);
                 setFeedback({ type: "success", text: "قابلیت قیمت‌دار ایجاد شد." });
                 await load(serviceId);
             } catch (err) {
@@ -172,12 +178,19 @@ export default function AdminCategoriesPage() {
                 title="دسته‌بندی‌ها و قابلیت‌های قیمت‌دار"
                 subtitle="خدمت مورد نظر را انتخاب کنید تا دسته‌بندی پلن‌ها و قابلیت‌های پکیج‌ساز را مدیریت نمایید."
                 actions={
-                    <Button variant="secondary" size="sm" disabled={!serviceId} loading={isBusy("refresh")} onClick={() => void run("refresh", () => load(serviceId))}>
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        disabled={!serviceId}
+                        loading={isBusy("refresh")}
+                        onClick={() => void run("refresh", () => load(serviceId))}
+                    >
                         <RefreshCw className="h-4 w-4" />
                         بروزرسانی
                     </Button>
                 }
             />
+
             {feedback && (
                 <FeedbackBanner type={feedback.type} message={feedback.text} onDismiss={() => setFeedback(null)} />
             )}
@@ -188,78 +201,188 @@ export default function AdminCategoriesPage() {
                 </Field>
             </GlassCard>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-                <GlassCard className="space-y-5">
-                    <h2 className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
-                        <Tags className="h-5 w-5 text-[#08738C] dark:text-cyan-400" />
+            <GlassCard>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
+                        <Tags className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
                         دسته‌بندی‌های پلن ({categories.length})
                     </h2>
-                    <form onSubmit={handleCreateCategory} className="space-y-3">
-                        <Field label="نام دسته‌بندی"><Input value={catName} onChange={(e) => setCatName(e.target.value)} required /></Field>
-                        <Field label="نامک انگلیسی"><Input value={catSlug} onChange={(e) => setCatSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} placeholder="enterprise" dir="ltr" required /></Field>
-                        <Field label="توضیحات (اختیاری)"><Textarea value={catDesc} onChange={(e) => setCatDesc(e.target.value)} /></Field>
-                        <Button type="submit" disabled={!serviceId} loading={isBusy("create-category")}>
-                            <PlusCircle className="h-4 w-4" /> افزودن دسته‌بندی
-                        </Button>
-                    </form>
-                    <div className="border-t border-slate-200/70 pt-4 dark:border-white/10">
-                        {!serviceId ? <EmptyState title="ابتدا خدمت را انتخاب کنید" /> : loading ? <LoadingInline /> : categories.length === 0 ? <EmptyState title="دسته‌بندی ثبت نشده است" /> : (
-                            <div className="space-y-2">
-                                {categories.map((c) => {
-                                    const id = String(c.id ?? "");
-                                    return (
-                                        <div key={id} className="flex items-center justify-between rounded-xl border border-slate-200/70 p-3 dark:border-white/10">
-                                            <div>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">{String(c.title ?? c.name ?? id)}</p>
-                                                <p className="text-xs text-slate-500" dir="ltr">{String(c.slug ?? "")}</p>
-                                                {c.description ? <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{String(c.description)}</p> : null}
-                                            </div>
-                                            <Button variant="danger" size="sm" loading={isBusy(`del-cat-${id}`)} onClick={() => void handleDeleteCategory(id)}>
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
-                </GlassCard>
+                    <Button size="sm" disabled={!serviceId} onClick={() => setCatModalOpen(true)}>
+                        <PlusCircle className="h-4 w-4" />
+                        افزودن دسته‌بندی
+                    </Button>
+                </div>
+                {!serviceId ? (
+                    <EmptyState title="ابتدا خدمت را انتخاب کنید" />
+                ) : loading ? (
+                    <LoadingInline />
+                ) : categories.length === 0 ? (
+                    <EmptyState
+                        title="دسته‌بندی ثبت نشده است"
+                        action={
+                            <Button size="sm" onClick={() => setCatModalOpen(true)}>
+                                <PlusCircle className="h-4 w-4" />
+                                افزودن دسته‌بندی
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <DataTable headers={["نام دسته‌بندی", "نامک (Slug)", "توضیحات", "عملیات"]}>
+                        {categories.map((c) => {
+                            const id = String(c.id ?? "");
+                            return (
+                                <tr key={id} className="transition hover:bg-zinc-900/[0.02] dark:hover:bg-white/[0.02]">
+                                    <td className="px-4 py-3 font-bold text-zinc-900 dark:text-white">
+                                        {String(c.title ?? c.name ?? id)}
+                                    </td>
+                                    <td className="px-4 py-3 font-mono text-xs text-zinc-500 dark:text-zinc-400" dir="ltr">
+                                        {String(c.slug ?? "—")}
+                                    </td>
+                                    <td className="max-w-md px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300">
+                                        {String(c.description ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <Button
+                                            variant="danger"
+                                            size="sm"
+                                            loading={isBusy(`del-cat-${id}`)}
+                                            onClick={() => void handleDeleteCategory(id)}
+                                            aria-label="حذف دسته‌بندی"
+                                        >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                            حذف
+                                        </Button>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </DataTable>
+                )}
+            </GlassCard>
 
-                <GlassCard className="space-y-5">
-                    <h2 className="flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
-                        <PlusCircle className="h-5 w-5 text-[#08738C] dark:text-cyan-400" />
+            <GlassCard>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
+                        <Layers className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
                         قابلیت‌های قیمت‌دار ({capabilities.length})
                     </h2>
-                    <form onSubmit={handleCreateCapability} className="space-y-3">
-                        <Field label="نام قابلیت"><Input value={capName} onChange={(e) => setCapName(e.target.value)} required /></Field>
-                        <Field label="کد انگلیسی"><Input value={capCode} onChange={(e) => setCapCode(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, "-"))} placeholder="multi-lang" dir="ltr" required /></Field>
-                        <Field label="قیمت واحد (ریال)"><Input type="number" min={0} value={capPrice} onChange={(e) => setCapPrice(e.target.value)} dir="ltr" required /></Field>
-                        <Button type="submit" disabled={!serviceId} loading={isBusy("create-capability")}>
-                            <PlusCircle className="h-4 w-4" /> افزودن قابلیت
+                    <Button size="sm" disabled={!serviceId} onClick={() => setCapModalOpen(true)}>
+                        <PlusCircle className="h-4 w-4" />
+                        افزودن قابلیت
+                    </Button>
+                </div>
+                {!serviceId ? (
+                    <EmptyState title="ابتدا خدمت را انتخاب کنید" />
+                ) : loading ? (
+                    <LoadingInline />
+                ) : capabilities.length === 0 ? (
+                    <EmptyState
+                        title="قابلیتی ثبت نشده است"
+                        action={
+                            <Button size="sm" onClick={() => setCapModalOpen(true)}>
+                                <PlusCircle className="h-4 w-4" />
+                                افزودن قابلیت
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <DataTable headers={["نام قابلیت", "کد انگلیسی", "قیمت واحد (ریال)", "عملیات"]}>
+                        {capabilities.map((c) => {
+                            const id = String(c.id ?? "");
+                            return (
+                                <tr key={id} className="transition hover:bg-zinc-900/[0.02] dark:hover:bg-white/[0.02]">
+                                    <td className="px-4 py-3 font-bold text-zinc-900 dark:text-white">
+                                        {String(c.name ?? c.title ?? id)}
+                                    </td>
+                                    <td className="px-4 py-3 font-mono text-xs text-zinc-500 dark:text-zinc-400" dir="ltr">
+                                        {String(c.code ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3 text-xs font-bold text-zinc-700 dark:text-zinc-300">
+                                        {Number(c.unitPrice ?? 0).toLocaleString("fa-IR")} ریال
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <Button
+                                            variant="danger"
+                                            size="sm"
+                                            loading={isBusy(`del-cap-${id}`)}
+                                            onClick={() => void handleDeleteCap(id)}
+                                            aria-label="حذف قابلیت"
+                                        >
+                                            <Trash2 className="h-3.5 w-3.5" />
+                                            حذف
+                                        </Button>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </DataTable>
+                )}
+            </GlassCard>
+
+            <Modal open={catModalOpen} onClose={() => setCatModalOpen(false)} title="افزودن دسته‌بندی پلن">
+                <form onSubmit={handleCreateCategory} className="space-y-4">
+                    <Field label="نام دسته‌بندی">
+                        <Input value={catName} onChange={(e) => setCatName(e.target.value)} required />
+                    </Field>
+                    <Field label="نامک انگلیسی">
+                        <Input
+                            value={catSlug}
+                            onChange={(e) => setCatSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
+                            placeholder="enterprise"
+                            dir="ltr"
+                            required
+                        />
+                    </Field>
+                    <Field label="توضیحات (اختیاری)">
+                        <Textarea value={catDesc} onChange={(e) => setCatDesc(e.target.value)} />
+                    </Field>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="secondary" onClick={() => setCatModalOpen(false)}>
+                            انصراف
                         </Button>
-                    </form>
-                    <div className="border-t border-slate-200/70 pt-4 dark:border-white/10">
-                        {!serviceId ? <EmptyState title="ابتدا خدمت را انتخاب کنید" /> : loading ? <LoadingInline /> : capabilities.length === 0 ? <EmptyState title="قابلیتی ثبت نشده است" /> : (
-                            <div className="space-y-2">
-                                {capabilities.map((c) => {
-                                    const id = String(c.id ?? "");
-                                    return (
-                                        <div key={id} className="flex items-center justify-between rounded-xl border border-slate-200/70 p-3 dark:border-white/10">
-                                            <div>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">{String(c.name ?? c.title ?? id)}</p>
-                                                <p className="text-xs text-slate-500">{Number(c.unitPrice ?? 0).toLocaleString("fa-IR")} ریال</p>
-                                            </div>
-                                            <Button variant="danger" size="sm" loading={isBusy(`del-cap-${id}`)} onClick={() => void handleDeleteCap(id)}>
-                                                <Trash2 className="h-3.5 w-3.5" />
-                                            </Button>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        )}
+                        <Button type="submit" disabled={!serviceId} loading={isBusy("create-category")}>
+                            <PlusCircle className="h-4 w-4" />
+                            افزودن دسته‌بندی
+                        </Button>
                     </div>
-                </GlassCard>
-            </div>
+                </form>
+            </Modal>
+
+            <Modal open={capModalOpen} onClose={() => setCapModalOpen(false)} title="افزودن قابلیت قیمت‌دار">
+                <form onSubmit={handleCreateCapability} className="space-y-4">
+                    <Field label="نام قابلیت">
+                        <Input value={capName} onChange={(e) => setCapName(e.target.value)} required />
+                    </Field>
+                    <Field label="کد انگلیسی">
+                        <Input
+                            value={capCode}
+                            onChange={(e) => setCapCode(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, "-"))}
+                            placeholder="multi-lang"
+                            dir="ltr"
+                            required
+                        />
+                    </Field>
+                    <Field label="قیمت واحد (ریال)">
+                        <Input
+                            type="number"
+                            min={0}
+                            value={capPrice}
+                            onChange={(e) => setCapPrice(e.target.value)}
+                            dir="ltr"
+                            required
+                        />
+                    </Field>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="secondary" onClick={() => setCapModalOpen(false)}>
+                            انصراف
+                        </Button>
+                        <Button type="submit" disabled={!serviceId} loading={isBusy("create-capability")}>
+                            <PlusCircle className="h-4 w-4" />
+                            افزودن قابلیت
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
         </div>
     );
 }

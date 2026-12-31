@@ -224,7 +224,7 @@ export function AboutMembersSection({
 
                                     <Link
                                         href={member.profileHref}
-                                        onClick={(e) => e.stopPropagation()}
+                                        onClick={(e: MouseEvent<HTMLAnchorElement>) => e.stopPropagation()}
                                         aria-label={`ارتباط با ${member.name}`}
                                         className="flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200/85 bg-slate-50 text-slate-500 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400/60 hover:text-cyan-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400 dark:hover:text-cyan-300"
                                     >
@@ -358,7 +358,7 @@ export function AboutMembersSection({
 
                                 <Link
                                     href={member.profileHref}
-                                    onClick={(e) => e.stopPropagation()}
+                                    onClick={(e: MouseEvent<HTMLAnchorElement>) => e.stopPropagation()}
                                     aria-label={`ارتباط با ${member.name}`}
                                     className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-200/85 bg-slate-50 text-slate-500 transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-400/60 hover:text-cyan-600 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400 dark:hover:text-cyan-300"
                                 >

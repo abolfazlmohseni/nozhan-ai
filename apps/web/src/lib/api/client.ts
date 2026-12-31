@@ -54,7 +54,7 @@ export async function apiRequest<T>(
         body,
         query,
         skipAuth = false,
-        timeoutMs = 8000,
+        timeoutMs = 15000,
         headers,
         ...rest
     } = options;
@@ -151,6 +151,28 @@ export async function apiRequest<T>(
         }
 
         return { data: payload as T, requestId: resRequestId };
+    } catch (err) {
+        if (err instanceof ApiClientError) throw err;
+        const isAbort =
+            err instanceof DOMException
+                ? err.name === "AbortError"
+                : err instanceof Error && err.name === "AbortError";
+        if (isAbort) {
+            throw new ApiClientError({
+                code: "REQUEST_TIMEOUT",
+                message: "زمان انتظار پاسخ سرور به پایان رسید.",
+                fieldErrors: [],
+                requestId,
+                status: 408,
+            });
+        }
+        throw new ApiClientError({
+            code: "NETWORK_ERROR",
+            message: "ارتباط با سرور برقرار نشد؛ لطفاً اتصال اینترنت را بررسی کنید.",
+            fieldErrors: [],
+            requestId,
+            status: 0,
+        });
     } finally {
         clearTimeout(timer);
     }

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import { cn } from "@/lib/cn";
-import { getHomeConfig } from "../api/marketingApi";
 import { PROCESS_STEPS, type ProcessStepItem } from "../data/processSteps";
 
 function ProcessStepCard({ step }: { step: ProcessStepItem }) {
@@ -62,24 +61,7 @@ function ProcessStepCard({ step }: { step: ProcessStepItem }) {
 }
 
 export function ProcessSection({ steps }: { steps?: ProcessStepItem[] }) {
-    const [remoteSteps, setRemoteSteps] = useState<ProcessStepItem[] | undefined>();
-
-    useEffect(() => {
-        if (steps?.length) return;
-        let active = true;
-        getHomeConfig().then((cfg) => {
-            if (active && cfg.processSteps?.length) setRemoteSteps(cfg.processSteps);
-        });
-        return () => {
-            active = false;
-        };
-    }, [steps]);
-
-    const items = steps?.length
-        ? steps
-        : remoteSteps?.length
-          ? remoteSteps
-          : PROCESS_STEPS;
+    const items = steps?.length ? steps : PROCESS_STEPS;
 
     return (
         <section

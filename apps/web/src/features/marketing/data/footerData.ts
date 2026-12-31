@@ -12,7 +12,7 @@ export const FOOTER_SERVICES_LINKS: FooterLinkItem[] = [
 
 export const FOOTER_COMPANY_LINKS: FooterLinkItem[] = [
     { label: "درباره ما", href: "/about" },
-    { label: "نمونه‌کارها", href: "/#portfolio" },
+    { label: "نمونه‌کارها", href: "/portfolio" },
     { label: "تیم ما", href: "/#team" },
     { label: "تماس با ما", href: "/contact" },
     { label: "ورود به پنل کاربری", href: "/login" },

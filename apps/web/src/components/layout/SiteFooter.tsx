@@ -1,35 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { Check, Code2, Globe, Link2, Mail } from "lucide-react";
-import {
-    getFooterConfig,
-    type FooterConfigData,
-} from "@/features/marketing/api/marketingApi";
-import {
-    FOOTER_COMPANY_LINKS,
-    FOOTER_CONTACT_INFO,
-    FOOTER_SERVICES_LINKS,
-} from "@/features/marketing/data/footerData";
+import { useSiteConfig } from "./SiteConfigProvider";
 
 export function SiteFooter() {
     const [copiedEmail, setCopiedEmail] = useState(false);
-    const [footer, setFooter] = useState<FooterConfigData>({
-        servicesLinks: FOOTER_SERVICES_LINKS,
-        companyLinks: FOOTER_COMPANY_LINKS,
-        contact: FOOTER_CONTACT_INFO,
-    });
-
-    useEffect(() => {
-        let active = true;
-        getFooterConfig().then((remote) => {
-            if (active && remote) setFooter(remote);
-        });
-        return () => {
-            active = false;
-        };
-    }, []);
+    const footer = useSiteConfig();
+    const { brand } = footer;
 
     const handleCopyEmail = async () => {
         try {
@@ -58,28 +37,27 @@ export function SiteFooter() {
                 <div className="lg:col-span-4">
                     <div className="flex items-center justify-start gap-3">
                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 via-indigo-500 to-purple-600 text-base font-black text-slate-950 shadow-md shadow-indigo-500/20">
-                            N
+                            {brand.logoLetter}
                         </div>
 
                         <div className="text-right">
                             <div className="text-base font-black text-slate-900 dark:text-white">
-                                نوژان تک
+                                {brand.brandName}
                             </div>
                             <div className="font-mono text-[9px] font-semibold tracking-widest text-slate-400 uppercase dark:text-slate-500">
-                                NOZHAN TECH
+                                {brand.brandEnglish}
                             </div>
                         </div>
                     </div>
 
                     <p className="mt-4 max-w-xs text-xs leading-7 text-slate-500 dark:text-slate-400">
-                        طراحی و توسعهٔ وب‌سایت با وردپرس و کدنویسی اختصاصی؛ سریع، امن و
-                        آمادهٔ فردا.
+                        {brand.tagline}
                     </p>
 
                     {/* دکمه‌های آیکون تعاملی زیر برند */}
                     <div className="mt-5 flex items-center justify-start gap-2">
                         <Link
-                            href="/#portfolio"
+                            href="/portfolio"
                             aria-label="لینک نمونه‌کارها"
                             className="flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/90 bg-white/80 text-slate-500 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#08738C]/50 hover:text-[#08738C] dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-400 dark:hover:border-cyan-400/40 dark:hover:text-cyan-300"
                         >
@@ -202,12 +180,12 @@ export function SiteFooter() {
             <div className="border-t border-slate-200/80 pt-6 dark:border-white/[0.07]">
                 <div className="flex flex-col items-center justify-between gap-3 text-[11px] font-medium text-slate-400 dark:text-slate-500 sm:flex-row">
                     <p className="text-center sm:text-right">
-                        ساخته‌شده با <span className="text-rose-500">♥</span> و کد، توسط تیم
-                        نوژان تک
+                        ساخته‌شده با <span className="text-rose-500">♥</span> و کد، توسط تیم{" "}
+                        {brand.brandName}
                     </p>
 
                     <p className="text-center sm:text-left">
-                        © ۱۴۰۵ نوژان تک. تمامی حقوق محفوظ است.
+                        {brand.copyright}
                     </p>
                 </div>
             </div>

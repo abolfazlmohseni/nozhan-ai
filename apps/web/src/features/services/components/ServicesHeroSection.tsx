@@ -77,7 +77,7 @@ export function ServicesHeroSection() {
                             </Link>
 
                             <Link
-                                href="/#portfolio"
+                                href="/portfolio"
                                 className="inline-flex items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 px-5 py-2.5 text-xs font-bold text-slate-800 shadow-2xs transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white dark:border-white/12 dark:bg-[#131a33]/90 dark:text-slate-200 dark:hover:border-white/25 dark:hover:bg-[#182140] sm:text-sm"
                             >
                                 مشاهده نمونه‌کارها

@@ -7,6 +7,7 @@ export interface SendOtpResponse {
     ok: boolean;
     expiresInSeconds: number;
     channel: OtpChannel;
+    code?: string;
     message?: string;
     requestId?: string;
 }
@@ -15,8 +16,44 @@ export interface VerifyOtpResponse {
     ok: boolean;
     redirectTo?: string;
     accessToken?: string;
+    code?: string;
     message?: string;
     requestId?: string;
+}
+
+const AUTH_ERROR_MESSAGES: Record<string, string> = {
+    AUTH_OTP_RESEND_TOO_SOON:
+        "کد تأیید به‌تازگی برای این شماره ارسال شده است. اگر پیامک را دریافت کرده‌اید، همان کد را وارد کنید.",
+    AUTH_OTP_INVALID: "کد تأیید واردشده اشتباه است. لطفاً ارقام را دوباره بررسی کنید.",
+    AUTH_OTP_EXPIRED: "اعتبار این کد به پایان رسیده است؛ لطفاً کد جدید دریافت کنید.",
+    AUTH_OTP_TOO_MANY_ATTEMPTS:
+        "تعداد تلاش‌های ناموفق بیش از حد مجاز بوده است. لطفاً پس از چند دقیقه دوباره تلاش کنید.",
+    AUTH_RATE_LIMITED:
+        "درخواست‌های شما بیش از حد مجاز است. لطفاً کمی صبر کنید و دوباره امتحان کنید.",
+    AUTH_INVALID_PHONE: "شمارهٔ موبایل واردشده معتبر نیست.",
+    AUTH_SMS_FAILED: "ارسال پیامک موقتاً با مشکل مواجه شد. چند لحظه بعد دوباره تلاش کنید.",
+    IRAN_IP_REQUIRED:
+        "لطفاً فیلترشکن خود را خاموش کنید؛ ورود فقط با آی‌پی ایران مجاز است.",
+    REQUEST_TIMEOUT:
+        "پاسخ سرور کمی طولانی شد؛ ممکن است پیامک ارسال شده باشد. چند لحظه صبر کنید و در صورت دریافت پیامک، گزینه «کد پیامک‌شده را دارم» را بزنید.",
+    NETWORK_ERROR: "ارتباط با سرور برقرار نشد؛ لطفاً اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.",
+};
+
+function resolveAuthErrorMessage(err: ApiClientError, fallback: string): string {
+    if (err.code && AUTH_ERROR_MESSAGES[err.code]) {
+        return AUTH_ERROR_MESSAGES[err.code];
+    }
+    if (err.message && AUTH_ERROR_MESSAGES[err.message]) {
+        return AUTH_ERROR_MESSAGES[err.message];
+    }
+    if (err.status === 429) {
+        return AUTH_ERROR_MESSAGES.AUTH_RATE_LIMITED;
+    }
+    // Avoid exposing raw uppercase internal codes directly to users
+    if (err.message && !/^[A-Z0-9_]+$/.test(err.message.trim())) {
+        return err.message;
+    }
+    return fallback;
 }
 
 function toEnglishDigits(input: string): string {
@@ -67,6 +104,7 @@ export async function sendLoginOtp(
             method: "POST",
             body: { phone },
             skipAuth: true,
+            timeoutMs: 30000,
         });
 
         return {
@@ -82,8 +120,9 @@ export async function sendLoginOtp(
                 ok: false,
                 expiresInSeconds: 0,
                 channel,
-                message: err.message || "ارسال کد تأیید ناموفق بود.",
-                requestId: err.requestId,
+                code: err.code,
+                message: resolveAuthErrorMessage(err, "ارسال کد تأیید ناموفق بود."),
+                requestId: err.status >= 500 ? err.requestId : undefined,
             };
         }
 
@@ -91,7 +130,8 @@ export async function sendLoginOtp(
             ok: false,
             expiresInSeconds: 0,
             channel,
-            message: "ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.",
+            code: "NETWORK_ERROR",
+            message: AUTH_ERROR_MESSAGES.NETWORK_ERROR,
         };
     }
 }
@@ -106,8 +146,9 @@ export async function verifyLoginOtp(
     try {
         const res = await apiRequest<Partial<VerifyOtpResponse>>("/auth/otp/verify", {
             method: "POST",
-            body: { phone, code },
+            body: { phone, code: toEnglishDigits(code).replace(/\D/g, "") },
             skipAuth: true,
+            timeoutMs: 20000,
         });
 
         if (res.data?.accessToken) {
@@ -125,14 +166,19 @@ export async function verifyLoginOtp(
         if (err instanceof ApiClientError) {
             return {
                 ok: false,
-                message: err.message || "کد واردشده صحیح نیست یا منقضی شده است.",
-                requestId: err.requestId,
+                code: err.code,
+                message: resolveAuthErrorMessage(
+                    err,
+                    "کد واردشده صحیح نیست یا منقضی شده است."
+                ),
+                requestId: err.status >= 500 ? err.requestId : undefined,
             };
         }
 
         return {
             ok: false,
-            message: "ارتباط با سرور برقرار نشد؛ دوباره تلاش کنید.",
+            code: "NETWORK_ERROR",
+            message: AUTH_ERROR_MESSAGES.NETWORK_ERROR,
         };
     }
 }

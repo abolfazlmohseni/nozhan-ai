@@ -9,12 +9,14 @@ import { slugifyLatin } from "../../shared/constants/billing";
 import { cacheSessionProjects, CompanySelect, registerSessionProject, useKnownCompanies } from "../../shared/components/Pickers";
 import {
     Button,
+    DataTable,
     EmptyState,
     FeedbackBanner,
     Field,
     GlassCard,
     Input,
     LoadingInline,
+    Modal,
     SectionHeader,
     StatusBadge,
 } from "../../shared/components/UiPrimitives";
@@ -35,6 +37,7 @@ export default function AdminProjectsPage() {
     );
     const [projects, setProjects] = useState<Array<Record<string, unknown>>>([]);
     const [loading, setLoading] = useState(false);
+    const [addOpen, setAddOpen] = useState(false);
     const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
     const { isBusy, run } = useBusy();
 
@@ -117,6 +120,7 @@ export default function AdminProjectsPage() {
                 setName("");
                 setCode("");
                 setIndustry("");
+                setAddOpen(false);
                 setFeedback({ type: "success", text: `پروژه «${pName}» با موفقیت ایجاد شد.` });
                 await load(companyId);
             } catch (err) {
@@ -152,6 +156,10 @@ export default function AdminProjectsPage() {
                             <RefreshCw className="h-4 w-4" />
                             بروزرسانی
                         </Button>
+                        <Button size="sm" disabled={!companyId} onClick={() => setAddOpen(true)}>
+                            <PlusCircle className="h-4 w-4" />
+                            ایجاد پروژه جدید
+                        </Button>
                     </div>
                 }
             />
@@ -165,80 +173,44 @@ export default function AdminProjectsPage() {
                 </Field>
             </GlassCard>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-                <GlassCard className="xl:col-span-2">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
-                        <PlusCircle className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
-                        ایجاد پروژه جدید
-                    </h2>
-                    <form onSubmit={handleCreate} className="space-y-4">
-                        <Field label="نام پروژه">
-                            <Input
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder="مثلاً: طراحی وب‌سایت فروشگاهی"
-                                required
-                            />
-                        </Field>
-                        <Field label="کد انگلیسی پروژه (Slug)" hint="به‌صورت خودکار به حروف کوچک انگلیسی تبدیل می‌شود">
-                            <Input
-                                value={code}
-                                onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
-                                placeholder="online-store-v1"
-                                dir="ltr"
-                                required
-                            />
-                        </Field>
-                        <Field label="حوزه فعالیت (اختیاری)" hint="فقط حروف کوچک انگلیسی، عدد و خط تیره">
-                            <Input
-                                value={industry}
-                                onChange={(e) => setIndustry(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
-                                placeholder="retail"
-                                dir="ltr"
-                            />
-                        </Field>
-                        <Button
-                            type="submit"
-                            disabled={!companyId}
-                            loading={isBusy("create-project")}
-                            className="w-full"
-                        >
-                            ایجاد پروژه
-                        </Button>
-                    </form>
-                </GlassCard>
-
-                <GlassCard className="xl:col-span-3">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
-                        <FolderKanban className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
-                        پروژه‌های شرکت ({projects.length})
-                    </h2>
-                    {!companyId ? (
-                        <EmptyState title="ابتدا شرکت را انتخاب کنید" />
-                    ) : loading ? (
-                        <LoadingInline />
-                    ) : projects.length === 0 ? (
-                        <EmptyState title="پروژه‌ای برای این شرکت ثبت نشده است" />
-                    ) : (
-                        <div className="space-y-3">
-                            {projects.map((p, idx) => {
-                                const pid = String(p.id ?? idx);
-                                return (
-                                    <div
-                                        key={pid}
-                                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-card)] bg-zinc-50/80 p-4 dark:bg-white/[0.025]"
-                                    >
-                                        <div>
-                                            <p className="text-sm font-black text-zinc-900 dark:text-white">
-                                                {String(p.name ?? p.code ?? pid)}
-                                            </p>
-                                            <div className="mt-1 flex flex-wrap items-center gap-2">
-                                                <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400" dir="ltr">
-                                                    {String(p.code ?? "")}
-                                                </span>
-                                                <StatusBadge status={String(p.status ?? "ACTIVE")} />
-                                            </div>
-                                        </div>
+            <GlassCard>
+                <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
+                    <FolderKanban className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
+                    پروژه‌های شرکت ({projects.length})
+                </h2>
+                {!companyId ? (
+                    <EmptyState title="ابتدا شرکت را انتخاب کنید" />
+                ) : loading ? (
+                    <LoadingInline />
+                ) : projects.length === 0 ? (
+                    <EmptyState
+                        title="پروژه‌ای برای این شرکت ثبت نشده است"
+                        action={
+                            <Button size="sm" onClick={() => setAddOpen(true)}>
+                                <PlusCircle className="h-4 w-4" />
+                                ایجاد پروژه جدید
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <DataTable headers={["نام پروژه", "کد پروژه", "حوزه", "وضعیت", "عملیات"]}>
+                        {projects.map((p, idx) => {
+                            const pid = String(p.id ?? idx);
+                            return (
+                                <tr key={pid} className="transition hover:bg-zinc-900/[0.02] dark:hover:bg-white/[0.02]">
+                                    <td className="px-4 py-3 font-bold text-zinc-900 dark:text-white">
+                                        {String(p.name ?? p.code ?? pid)}
+                                    </td>
+                                    <td className="px-4 py-3 font-mono text-xs text-zinc-500 dark:text-zinc-400" dir="ltr">
+                                        {String(p.code ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300" dir="ltr">
+                                        {String(p.industry ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <StatusBadge status={String(p.status ?? "ACTIVE")} />
+                                    </td>
+                                    <td className="px-4 py-3">
                                         <div className="flex flex-wrap gap-2">
                                             <Link to={`/admin/projects/staff?companyId=${encodeURIComponent(companyId)}&projectId=${encodeURIComponent(pid)}`}>
                                                 <Button variant="secondary" size="sm">پرسنل و تسک‌ها</Button>
@@ -250,13 +222,56 @@ export default function AdminProjectsPage() {
                                                 <Button variant="secondary" size="sm">کنترل تحویل</Button>
                                             </Link>
                                         </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </GlassCard>
-            </div>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </DataTable>
+                )}
+            </GlassCard>
+
+            <Modal open={addOpen} onClose={() => setAddOpen(false)} title="ایجاد پروژه جدید">
+                <form onSubmit={handleCreate} className="space-y-4">
+                    <Field label="نام پروژه">
+                        <Input
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="مثلاً: طراحی وب‌سایت فروشگاهی"
+                            required
+                        />
+                    </Field>
+                    <Field label="کد انگلیسی پروژه (Slug)" hint="به‌صورت خودکار به حروف کوچک انگلیسی تبدیل می‌شود">
+                        <Input
+                            value={code}
+                            onChange={(e) => setCode(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
+                            placeholder="online-store-v1"
+                            dir="ltr"
+                            required
+                        />
+                    </Field>
+                    <Field label="حوزه فعالیت (اختیاری)" hint="فقط حروف کوچک انگلیسی، عدد و خط تیره">
+                        <Input
+                            value={industry}
+                            onChange={(e) => setIndustry(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                            placeholder="retail"
+                            dir="ltr"
+                        />
+                    </Field>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>
+                            انصراف
+                        </Button>
+                        <Button
+                            type="submit"
+                            disabled={!companyId}
+                            loading={isBusy("create-project")}
+                        >
+                            <PlusCircle className="h-4 w-4" />
+                            ایجاد پروژه
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
         </div>
     );
 }

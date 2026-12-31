@@ -1,26 +1,13 @@
-"use client";
-
-import { useEffect, useState } from "react";
-import { getServicesList } from "../api/marketingApi";
-import { SERVICES_LIST, type ServiceItem } from "../data/services";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import type { ServiceItem } from "../data/services";
 import { ServiceCard } from "./ServiceCard";
-import { ServiceDetailModal } from "./ServiceDetailModal";
 
 export function ServicesSection({
     initialServices,
 }: {
-    initialServices?: ServiceItem[];
+    initialServices: ServiceItem[];
 }) {
-    const [services, setServices] = useState<ServiceItem[]>(
-        initialServices?.length ? initialServices : SERVICES_LIST
-    );
-    const [selectedService, setSelectedService] = useState<ServiceItem | null>(null);
-
-    useEffect(() => {
-        if (initialServices?.length) return;
-        getServicesList().then(setServices).catch(() => { });
-    }, [initialServices]);
-
     return (
         <section
             id="services"
@@ -38,24 +25,28 @@ export function ServicesSection({
                     هر آنچه برای رشد دیجیتال لازم دارید
                 </h2>
                 <p className="mt-3 text-xs font-medium text-slate-500 sm:text-sm dark:text-slate-400">
-                    از ایده تا اجرا، در کنار شما هستیم
+                    از ایده تا اجرا، در کنار شما هستیم — روی هر خدمت کلیک کنید تا صفحه اختصاصی آن را ببینید
                 </p>
             </div>
 
             <div className="mt-12 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:gap-6">
-                {services.map((service, index) => (
+                {initialServices.map((service, index) => (
                     <ServiceCard
                         key={service.id || `service-${index}`}
                         service={service}
-                        onSelect={(item) => setSelectedService(item)}
                     />
                 ))}
             </div>
 
-            <ServiceDetailModal
-                service={selectedService}
-                onClose={() => setSelectedService(null)}
-            />
+            <div className="mt-10 flex justify-center">
+                <Link
+                    href="/services"
+                    className="inline-flex items-center gap-2 rounded-xl border border-slate-200/90 bg-white/90 px-6 py-2.5 text-xs font-bold text-slate-800 shadow-2xs backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#08738C]/40 hover:text-[#08738C] dark:border-white/12 dark:bg-[#11172f]/90 dark:text-slate-200 dark:hover:border-cyan-400/40 dark:hover:text-cyan-300"
+                >
+                    <span>مشاهده همه خدمات و پلن‌ها</span>
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                </Link>
+            </div>
         </section>
     );
 }

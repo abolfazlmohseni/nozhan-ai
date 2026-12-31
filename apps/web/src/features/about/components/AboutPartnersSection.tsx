@@ -217,7 +217,7 @@ export function AboutPartnersSection({
                                         <div className="relative z-10 flex items-start justify-between">
                                             <Link
                                                 href={project.href}
-                                                onClick={(e) => e.stopPropagation()}
+                                                onClick={(e: MouseEvent<HTMLAnchorElement>) => e.stopPropagation()}
                                                 aria-label={`مشاهده جزئیات ${project.name}`}
                                                 className="flex h-7 w-7 items-center justify-center rounded-full border border-slate-200/80 bg-slate-100/80 text-slate-500 transition-all duration-200 group-hover:border-cyan-400/60 group-hover:bg-cyan-400/15 group-hover:text-cyan-600 dark:border-white/10 dark:bg-white/[0.05] dark:text-slate-400 dark:group-hover:text-cyan-300"
                                             >

@@ -13,12 +13,14 @@ import {
 } from "../../shared/components/Pickers";
 import {
     Button,
+    DataTable,
     EmptyState,
     FeedbackBanner,
     Field,
     GlassCard,
     Input,
     LoadingInline,
+    Modal,
     SectionHeader,
     Select,
     StatusBadge,
@@ -44,6 +46,7 @@ export default function AdminCompanyStaffPage() {
     const [customRoleTitle, setCustomRoleTitle] = useState("");
     const [items, setItems] = useState<Array<Record<string, unknown>>>([]);
     const [loading, setLoading] = useState(false);
+    const [addOpen, setAddOpen] = useState(false);
     const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
     const { isBusy, run } = useBusy();
 
@@ -90,6 +93,7 @@ export default function AdminCompanyStaffPage() {
                 }
                 setStaffMemberId("");
                 setCustomRoleTitle("");
+                setAddOpen(false);
                 setFeedback({ type: "success", text: "پرسنل با موفقیت به شرکت تخصیص داده شد." });
                 notifyEntityChanged("staff");
                 await Promise.allSettled([load(companyId), refreshMe()]);
@@ -125,16 +129,22 @@ export default function AdminCompanyStaffPage() {
                 title="تخصیص پرسنل به شرکت"
                 subtitle="مدیر حساب، حسابدار یا پشتیبان اختصاصی را با نام از فهرست پرسنل انتخاب و به شرکت متصل کنید."
                 actions={
-                    <Button
-                        variant="secondary"
-                        size="sm"
-                        loading={isBusy("refresh")}
-                        disabled={!companyId}
-                        onClick={() => void run("refresh", () => load(companyId))}
-                    >
-                        <RefreshCw className="h-4 w-4" />
-                        بروزرسانی
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            loading={isBusy("refresh")}
+                            disabled={!companyId}
+                            onClick={() => void run("refresh", () => load(companyId))}
+                        >
+                            <RefreshCw className="h-4 w-4" />
+                            بروزرسانی
+                        </Button>
+                        <Button size="sm" disabled={!companyId} onClick={() => setAddOpen(true)}>
+                            <UserPlus className="h-4 w-4" />
+                            تخصیص پرسنل جدید
+                        </Button>
+                    </div>
                 }
             />
             {feedback && (
@@ -147,77 +157,44 @@ export default function AdminCompanyStaffPage() {
                 </Field>
             </GlassCard>
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-                <GlassCard className="xl:col-span-2">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
-                        <UserPlus className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
-                        تخصیص جدید
-                    </h2>
-                    <form onSubmit={handleAssign} className="space-y-4">
-                        <Field label="پرسنل">
-                            <StaffSelect value={staffMemberId} onChange={setStaffMemberId} required />
-                        </Field>
-                        <Field label="نقش در شرکت">
-                            <Select value={role} onChange={(e) => setRole(e.target.value)}>
-                                {STAFF_ROLES.map((r) => (
-                                    <option key={r.value} value={r.value}>{r.label}</option>
-                                ))}
-                            </Select>
-                        </Field>
-                        <Field label="عنوان نمایشی دلخواه (اختیاری)">
-                            <Input
-                                value={customRoleTitle}
-                                onChange={(e) => setCustomRoleTitle(e.target.value)}
-                                placeholder="مثلاً: مدیر ارشد حساب"
-                            />
-                        </Field>
-                        <Button
-                            type="submit"
-                            disabled={!companyId || !staffMemberId}
-                            loading={isBusy("assign-company-staff")}
-                            className="w-full"
-                        >
-                            ثبت تخصیص
-                        </Button>
-                    </form>
-                </GlassCard>
-
-                <GlassCard className="xl:col-span-3">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
-                        <UserCog className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
-                        پرسنل تخصیص‌یافته ({items.length})
-                    </h2>
-                    {!companyId ? (
-                        <EmptyState title="ابتدا یک شرکت انتخاب کنید" />
-                    ) : loading ? (
-                        <LoadingInline />
-                    ) : items.length === 0 ? (
-                        <EmptyState title="پرسنلی به این شرکت تخصیص داده نشده است" />
-                    ) : (
-                        <div className="space-y-3">
-                            {items.map((item, idx) => {
-                                const staffObj = (item.staffMember ?? item.staff ?? {}) as Record<string, unknown>;
-                                const userObj = (staffObj.user ?? {}) as Record<string, unknown>;
-                                const sid = String(item.staffMemberId ?? staffObj.id ?? item.id ?? idx);
-                                const name =
-                                    [userObj.firstName, userObj.lastName].filter(Boolean).join(" ") ||
-                                    String(staffObj.employeeCode ?? sid);
-                                return (
-                                    <div
-                                        key={sid}
-                                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-card)] bg-zinc-50/80 p-4 dark:bg-white/[0.025]"
-                                    >
-                                        <div>
-                                            <p className="text-sm font-bold text-zinc-900 dark:text-white">{name}</p>
-                                            <div className="mt-1 flex flex-wrap items-center gap-2">
-                                                <StatusBadge status={String(item.role ?? "STAFF")} />
-                                                {Boolean(item.customRoleTitle) && (
-                                                    <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                                                        {String(item.customRoleTitle)}
-                                                    </span>
-                                                )}
-                                            </div>
-                                        </div>
+            <GlassCard>
+                <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
+                    <UserCog className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
+                    پرسنل تخصیص‌یافته ({items.length})
+                </h2>
+                {!companyId ? (
+                    <EmptyState title="ابتدا یک شرکت انتخاب کنید" />
+                ) : loading ? (
+                    <LoadingInline />
+                ) : items.length === 0 ? (
+                    <EmptyState
+                        title="پرسنلی به این شرکت تخصیص داده نشده است"
+                        action={
+                            <Button size="sm" onClick={() => setAddOpen(true)}>
+                                <UserPlus className="h-4 w-4" />
+                                تخصیص پرسنل جدید
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <DataTable headers={["نام پرسنل", "نقش", "عنوان نمایشی", "عملیات"]}>
+                        {items.map((item, idx) => {
+                            const staffObj = (item.staffMember ?? item.staff ?? {}) as Record<string, unknown>;
+                            const userObj = (staffObj.user ?? {}) as Record<string, unknown>;
+                            const sid = String(item.staffMemberId ?? staffObj.id ?? item.id ?? idx);
+                            const name =
+                                [userObj.firstName, userObj.lastName].filter(Boolean).join(" ") ||
+                                String(staffObj.employeeCode ?? sid);
+                            return (
+                                <tr key={sid} className="transition hover:bg-zinc-900/[0.02] dark:hover:bg-white/[0.02]">
+                                    <td className="px-4 py-3 font-bold text-zinc-900 dark:text-white">{name}</td>
+                                    <td className="px-4 py-3">
+                                        <StatusBadge status={String(item.role ?? "STAFF")} />
+                                    </td>
+                                    <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300">
+                                        {String(item.customRoleTitle ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3">
                                         <Button
                                             variant="danger"
                                             size="sm"
@@ -227,13 +204,48 @@ export default function AdminCompanyStaffPage() {
                                             <Trash2 className="h-3.5 w-3.5" />
                                             لغو تخصیص
                                         </Button>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </GlassCard>
-            </div>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </DataTable>
+                )}
+            </GlassCard>
+
+            <Modal open={addOpen} onClose={() => setAddOpen(false)} title="تخصیص پرسنل به شرکت">
+                <form onSubmit={handleAssign} className="space-y-4">
+                    <Field label="پرسنل">
+                        <StaffSelect value={staffMemberId} onChange={setStaffMemberId} required />
+                    </Field>
+                    <Field label="نقش در شرکت">
+                        <Select value={role} onChange={(e) => setRole(e.target.value)}>
+                            {STAFF_ROLES.map((r) => (
+                                <option key={r.value} value={r.value}>{r.label}</option>
+                            ))}
+                        </Select>
+                    </Field>
+                    <Field label="عنوان نمایشی دلخواه (اختیاری)">
+                        <Input
+                            value={customRoleTitle}
+                            onChange={(e) => setCustomRoleTitle(e.target.value)}
+                            placeholder="مثلاً: مدیر ارشد حساب"
+                        />
+                    </Field>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>
+                            انصراف
+                        </Button>
+                        <Button
+                            type="submit"
+                            disabled={!companyId || !staffMemberId}
+                            loading={isBusy("assign-company-staff")}
+                        >
+                            <UserPlus className="h-4 w-4" />
+                            ثبت تخصیص
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
         </div>
     );
 }

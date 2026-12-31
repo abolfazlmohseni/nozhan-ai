@@ -1,16 +1,21 @@
 "use client";
 
-import { useEffect, useState, type MouseEvent } from "react";
+import { useState, type MouseEvent } from "react";
 import Link from "next/link";
-import { ArrowUpLeft } from "lucide-react";
+import { ArrowLeft, ArrowUpLeft } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { getPortfolioProjects } from "../api/marketingApi";
 import {
     PORTFOLIO_FILTERS,
-    PORTFOLIO_PROJECTS,
     type PortfolioFilterKey,
     type PortfolioProjectItem,
 } from "../data/portfolioAndPricing";
+import {
+    getCategoryMeta,
+    getPortfolioDetailHref,
+    getPrimaryCategory,
+    normalizeCategorySlug,
+} from "@/features/portfolio/portfolioMeta";
+import { PortfolioMockupVisual } from "@/features/portfolio/PortfolioMockupVisual";
 
 function ProjectCard({ project }: { project: PortfolioProjectItem }) {
     const [spotlight, setSpotlight] = useState<{ x: number; y: number; active: boolean }>({
@@ -27,7 +32,12 @@ function ProjectCard({ project }: { project: PortfolioProjectItem }) {
             active: true,
         });
     };
+
+    const primaryCat = getPrimaryCategory(project);
+    const meta = getCategoryMeta(primaryCat);
+    const href = getPortfolioDetailHref(project);
     const tags = Array.isArray(project.tags) ? project.tags : [];
+
     return (
         <div
             onMouseMove={handleMouseMove}
@@ -43,60 +53,20 @@ function ProjectCard({ project }: { project: PortfolioProjectItem }) {
                 }}
             />
 
-            <div
-                dir="ltr"
-                className="relative z-10 overflow-hidden rounded-2xl border border-slate-200/80 bg-slate-100/90 p-3.5 transition-transform duration-300 group-hover:scale-[1.015] sm:p-4 dark:border-white/10 dark:bg-[#131932]/90"
-            >
-                <div className="mb-3.5 flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-white/20" />
-                    <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-white/20" />
-                    <span className="h-2 w-2 rounded-full bg-slate-300 dark:bg-white/20" />
-                    <div className="ml-2 h-2 w-20 rounded-full bg-slate-200 dark:bg-white/10" />
-                </div>
-
-                <div className="grid grid-cols-12 items-center gap-3.5">
-                    <div className="col-span-7 space-y-2.5">
-                        <div className="h-2.5 w-3/4 rounded-full bg-slate-800/85 dark:bg-white/75" />
-                        <div className="h-2 w-1/2 rounded-full bg-slate-400/70 dark:bg-white/35" />
-                        <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-white/10" />
-                        <div className="h-1.5 w-5/6 rounded-full bg-slate-200 dark:bg-white/10" />
-                        <div className="pt-1">
-                            <div
-                                className={cn(
-                                    "h-5 w-16 rounded-md bg-gradient-to-r shadow-xs transition-transform duration-300 group-hover:scale-105",
-                                    project.barGradientClass
-                                )}
-                            />
-                        </div>
-                    </div>
-
-                    <div
-                        className={cn(
-                            "col-span-5 flex h-24 items-center justify-center rounded-xl bg-gradient-to-br shadow-inner transition-transform duration-300 group-hover:scale-105 sm:h-28",
-                            project.previewGradientClass
-                        )}
-                    >
-                        <div className="h-9 w-9 rounded-full bg-white/25 backdrop-blur-xs" />
-                    </div>
-                </div>
-
-                <div className="mt-3.5 grid grid-cols-3 gap-2">
-                    <div className="h-4 rounded-md bg-slate-200/85 dark:bg-white/[0.07]" />
-                    <div className="h-4 rounded-md bg-slate-200/85 dark:bg-white/[0.07]" />
-                    <div className="h-4 rounded-md bg-slate-200/85 dark:bg-white/[0.07]" />
-                </div>
-            </div>
+            <Link href={href} className="relative z-10 block transition-transform duration-300 group-hover:scale-[1.015]">
+                <PortfolioMockupVisual project={project} layout={meta.layout} />
+            </Link>
 
             <div className="relative z-10 mt-5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-extrabold text-slate-900 sm:text-base dark:text-white">
-                        {project.title}
+                        <Link href={href} className="transition hover:text-[#08738C] dark:hover:text-cyan-300">
+                            {project.title}
+                        </Link>
                     </h3>
 
-
-
                     <div dir="ltr" className="flex flex-wrap items-center gap-1.5">
-                        {tags.map((tag, idx) => (
+                        {tags.slice(0, 3).map((tag, idx) => (
                             <span
                                 key={`${tag}-${idx}`}
                                 className="rounded-md bg-cyan-500/10 px-2 py-0.5 text-[10px] font-semibold text-[#08738C] dark:bg-white/[0.06] dark:text-slate-300"
@@ -113,7 +83,7 @@ function ProjectCard({ project }: { project: PortfolioProjectItem }) {
 
                 <div className="mt-4 flex items-center justify-between">
                     <Link
-                        href={`/portfolio/${project.id}`}
+                        href={href}
                         aria-label={`مشاهده جزئیات ${project.title}`}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200/90 bg-slate-50 text-[#08738C] transition-all duration-200 hover:border-[#08738C] hover:bg-[#08738C] hover:text-white dark:border-white/10 dark:bg-white/[0.05] dark:text-cyan-400 dark:hover:border-cyan-400 dark:hover:bg-cyan-400 dark:hover:text-slate-950"
                     >
@@ -121,7 +91,7 @@ function ProjectCard({ project }: { project: PortfolioProjectItem }) {
                     </Link>
 
                     <Link
-                        href={`/portfolio/${project.id}`}
+                        href={href}
                         className="text-[11px] font-semibold text-slate-500 transition-colors hover:text-[#08738C] dark:text-slate-400 dark:hover:text-cyan-300"
                     >
                         مشاهده جزئیات
@@ -135,28 +105,19 @@ function ProjectCard({ project }: { project: PortfolioProjectItem }) {
 export function PortfolioSection({
     initialProjects,
 }: {
-    initialProjects?: PortfolioProjectItem[];
+    initialProjects: PortfolioProjectItem[];
 }) {
     const [activeFilter, setActiveFilter] = useState<PortfolioFilterKey>("all");
-    const [projects, setProjects] = useState<PortfolioProjectItem[]>(
-        initialProjects?.length ? initialProjects : PORTFOLIO_PROJECTS
-    );
-    const [loading, setLoading] = useState(false);
 
-    useEffect(() => {
-        let active = true;
-        getPortfolioProjects(activeFilter)
-            .then((list) => {
-                if (active) setProjects(list);
-            })
-            .finally(() => {
-                if (active) setLoading(false);
-            });
-
-        return () => {
-            active = false;
-        };
-    }, [activeFilter]);
+    const projects =
+        activeFilter === "all"
+            ? initialProjects
+            : initialProjects.filter(
+                  (item) =>
+                      item.categories?.some(
+                          (c) => normalizeCategorySlug(c) === activeFilter
+                      ) || normalizeCategorySlug(item.category) === activeFilter
+              );
 
     return (
         <section
@@ -185,12 +146,7 @@ export function PortfolioSection({
                             <button
                                 key={filter.key}
                                 type="button"
-                                onClick={() => {
-                                    if (filter.key !== activeFilter) {
-                                        setLoading(true);
-                                        setActiveFilter(filter.key);
-                                    }
-                                }}
+                                onClick={() => setActiveFilter(filter.key)}
                                 className={cn(
                                     "rounded-full px-4 py-1.5 text-xs font-semibold transition-all duration-200",
                                     isActive
@@ -205,12 +161,7 @@ export function PortfolioSection({
                 </div>
             </div>
 
-            <div
-                className={cn(
-                    "mt-10 grid grid-cols-1 gap-6 transition-opacity md:grid-cols-2 lg:gap-7",
-                    loading && "opacity-70"
-                )}
-            >
+            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-7">
                 {projects.map((project, index) => (
                     <ProjectCard
                         key={project.id || project.slug || `project-${index}`}
@@ -219,7 +170,18 @@ export function PortfolioSection({
                 ))}
             </div>
 
-            <div className="mt-10 flex justify-center">
+            <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
+                <Link
+                    href={activeFilter === "all" ? "/portfolio" : `/portfolio/${activeFilter}`}
+                    className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-6 py-2.5 text-xs font-bold text-white transition hover:-translate-y-0.5 dark:bg-white dark:text-slate-950"
+                >
+                    <span>
+                        {activeFilter === "all"
+                            ? "مشاهده آرشیو کامل نمونه‌کارها"
+                            : "مشاهده صفحه اختصاصی این دسته"}
+                    </span>
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                </Link>
                 <Link
                     href="/services#plans"
                     className="inline-flex items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 px-6 py-2.5 text-xs font-bold text-slate-800 shadow-2xs backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#08738C]/40 hover:text-[#08738C] dark:border-white/12 dark:bg-[#11172f]/90 dark:text-slate-200 dark:hover:border-cyan-400/40 dark:hover:text-cyan-300"

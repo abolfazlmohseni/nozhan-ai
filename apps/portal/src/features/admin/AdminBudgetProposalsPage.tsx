@@ -3,6 +3,7 @@ import { CheckCircle2, CreditCard, Plus, PlusCircle, RefreshCw, Trash2, WalletCa
 import { useSearchParams } from "react-router-dom";
 import { ApiError, extractItems, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
+import { resolvePortalError } from "../../shared/api/errorMessages";
 import { useAuth } from "../../shared/auth/authContext";
 import { useBusy } from "../../shared/hooks/useBusy";
 import {
@@ -27,7 +28,8 @@ import {
 
 interface ProposalItemRow {
     title: string;
-    targetSite: string;
+    mediaName: string;
+    targetUrl: string;
     qty: number;
     unitPrice: number;
 }
@@ -48,10 +50,12 @@ export default function AdminBudgetProposalsPage() {
 
     const [title, setTitle] = useState("");
     const [category, setCategory] = useState("REPORTAGE");
-    const [summary, setSummary] = useState("");
+    const [periodLabel, setPeriodLabel] = useState("");
+    const [description, setDescription] = useState("");
     const [taxRatePercent, setTaxRatePercent] = useState("10");
+    const [sendImmediately, setSendImmediately] = useState(true);
     const [items, setItems] = useState<ProposalItemRow[]>([
-        { title: "", targetSite: "", qty: 1, unitPrice: 0 },
+        { title: "", mediaName: "", targetUrl: "", qty: 1, unitPrice: 0 },
     ]);
 
     const [completeTargetId, setCompleteTargetId] = useState<string | null>(null);
@@ -106,24 +110,33 @@ export default function AdminBudgetProposalsPage() {
                     body: JSON.stringify({
                         title: title.trim(),
                         category,
-                        summary: summary.trim() || undefined,
+                        description: description.trim() || null,
+                        periodLabel: periodLabel.trim() || null,
                         taxRateBps,
                         currency: "IRR",
+                        sendImmediately,
                         items: items.map((r) => ({
                             title: r.title.trim(),
-                            targetSite: r.targetSite.trim() || undefined,
+                            mediaName: r.mediaName.trim() || null,
+                            targetUrl: r.targetUrl.trim() || null,
                             qty: Number(r.qty) || 1,
                             unitPrice: Number(r.unitPrice) || 0,
                         })),
                     }),
                 });
                 setTitle("");
-                setSummary("");
-                setItems([{ title: "", targetSite: "", qty: 1, unitPrice: 0 }]);
-                setFeedback({ type: "success", text: "پروپوزال بودجه اضافی برای مشتری ارسال شد." });
+                setPeriodLabel("");
+                setDescription("");
+                setItems([{ title: "", mediaName: "", targetUrl: "", qty: 1, unitPrice: 0 }]);
+                setFeedback({
+                    type: "success",
+                    text: sendImmediately
+                        ? "پروپوزال بودجه اضافی ثبت و برای تایید مشتری ارسال شد."
+                        : "پروپوزال بودجه اضافی به‌صورت پیش‌نویس ثبت شد.",
+                });
                 await load(projectId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت پروپوزال" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در ثبت پروپوزال") });
             }
         });
     };
@@ -135,7 +148,7 @@ export default function AdminBudgetProposalsPage() {
                 setFeedback({ type: "success", text: "وضعیت پروپوزال به «پرداخت شده / در حال اجرا» تغییر کرد." });
                 await load(projectId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در تغییر وضعیت" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در تغییر وضعیت") });
             }
         });
     };
@@ -143,14 +156,22 @@ export default function AdminBudgetProposalsPage() {
     const handleComplete = async (e: FormEvent) => {
         e.preventDefault();
         if (!completeTargetId) return;
+        const trimmedReport = reportText.trim();
+        if (trimmedReport.length < 5) {
+            setFeedback({ type: "error", text: "متن گزارش اجرا باید حداقل ۵ کاراکتر باشد." });
+            return;
+        }
         await run(`complete-${completeTargetId}`, async () => {
             try {
                 const payload: Record<string, unknown> = {
-                    executionReportText: reportText.trim(),
+                    executionReportText: trimmedReport,
                 };
                 if (reportLinkUrl.trim()) {
-                    payload.executionLinks = [
-                        { title: reportLinkTitle.trim() || "لینک گزارش اجرا", url: reportLinkUrl.trim() },
+                    payload.publishedUrls = [
+                        {
+                            title: reportLinkTitle.trim() || "لینک گزارش اجرا",
+                            url: reportLinkUrl.trim(),
+                        },
                     ];
                 }
                 await portalApi(API.admin.completeBudgetProposal(completeTargetId), {
@@ -164,7 +185,7 @@ export default function AdminBudgetProposalsPage() {
                 setFeedback({ type: "success", text: "گزارش اجرا ثبت و پروپوزال تکمیل شد." });
                 await load(projectId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در تکمیل پروپوزال" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در تکمیل پروپوزال") });
             }
         });
     };
@@ -185,7 +206,7 @@ export default function AdminBudgetProposalsPage() {
             {endpointUnavailable && (
                 <FeedbackBanner
                     type="info"
-                    message="ماژول پروپوزال بودجه اضافی (/admin/projects/:projectId/budget-proposals) در نسخه فعلی بک‌اند موجود نیست. پس از مستقر شدن نسخه جدید بک‌اند، این صفحه به‌صورت خودکار فعال می‌شود."
+                    message="ماژول پروپوزال بودجه اضافی (/admin/projects/:projectId/budget-proposals) در نسخه فعلی بک‌اند هنوز فعال نشده است (فایل سرویس آن در بک‌اند موجود نیست). پس از استقرار ماژول در بک‌اند، این صفحه به‌صورت خودکار فعال می‌شود."
                 />
             )}
 
@@ -210,7 +231,7 @@ export default function AdminBudgetProposalsPage() {
                     ثبت پروپوزال هزینه جانبی جدید
                 </h2>
                 <form onSubmit={handleCreate} className="space-y-4">
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
                         <Field label="عنوان پروپوزال">
                             <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="مثلاً: بسته رپورتاژ بهار" required />
                         </Field>
@@ -221,19 +242,22 @@ export default function AdminBudgetProposalsPage() {
                                 ))}
                             </Select>
                         </Field>
+                        <Field label="برچسب دوره (اختیاری)">
+                            <Input value={periodLabel} onChange={(e) => setPeriodLabel(e.target.value)} placeholder="مثلاً: فروردین ۱۴۰۵" />
+                        </Field>
                         <Field label="مالیات (%)">
                             <Input type="number" min={0} max={100} value={taxRatePercent} onChange={(e) => setTaxRatePercent(e.target.value)} dir="ltr" />
                         </Field>
                     </div>
-                    <Field label="توضیح و خلاصه برای مشتری (اختیاری)">
-                        <Textarea value={summary} onChange={(e) => setSummary(e.target.value)} />
+                    <Field label="توضیحات برای مشتری (اختیاری)">
+                        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
                     </Field>
 
                     <div className="space-y-3 rounded-2xl border border-[var(--border-card)] bg-zinc-50/70 p-4 dark:bg-white/[0.025]">
                         <p className="text-xs font-black text-zinc-800 dark:text-zinc-100">اقلام هزینه</p>
                         {items.map((row, idx) => (
                             <div key={idx} className="grid grid-cols-1 gap-2 sm:grid-cols-12 sm:items-end">
-                                <div className="sm:col-span-4">
+                                <div className="sm:col-span-3">
                                     <Field label={idx === 0 ? "شرح آیتم" : ""}>
                                         <Input
                                             value={row.title}
@@ -247,16 +271,29 @@ export default function AdminBudgetProposalsPage() {
                                         />
                                     </Field>
                                 </div>
-                                <div className="sm:col-span-3">
-                                    <Field label={idx === 0 ? "سایت هدف (اختیاری)" : ""}>
+                                <div className="sm:col-span-2">
+                                    <Field label={idx === 0 ? "نام رسانه (اختیاری)" : ""}>
                                         <Input
-                                            value={row.targetSite}
+                                            value={row.mediaName}
                                             onChange={(e) => {
                                                 const next = [...items];
-                                                next[idx] = { ...row, targetSite: e.target.value };
+                                                next[idx] = { ...row, mediaName: e.target.value };
                                                 setItems(next);
                                             }}
-                                            placeholder="zoomit.ir"
+                                            placeholder="Zoomit"
+                                        />
+                                    </Field>
+                                </div>
+                                <div className="sm:col-span-2">
+                                    <Field label={idx === 0 ? "لینک هدف (اختیاری)" : ""}>
+                                        <Input
+                                            value={row.targetUrl}
+                                            onChange={(e) => {
+                                                const next = [...items];
+                                                next[idx] = { ...row, targetUrl: e.target.value };
+                                                setItems(next);
+                                            }}
+                                            placeholder="https://..."
                                             dir="ltr"
                                         />
                                     </Field>
@@ -299,6 +336,7 @@ export default function AdminBudgetProposalsPage() {
                                         variant="danger"
                                         size="sm"
                                         type="button"
+                                        aria-label="حذف ردیف"
                                         disabled={items.length <= 1}
                                         onClick={() => setItems(items.filter((_, i) => i !== idx))}
                                         className="w-full"
@@ -313,7 +351,7 @@ export default function AdminBudgetProposalsPage() {
                                 variant="secondary"
                                 size="sm"
                                 type="button"
-                                onClick={() => setItems([...items, { title: "", targetSite: "", qty: 1, unitPrice: 0 }])}
+                                onClick={() => setItems([...items, { title: "", mediaName: "", targetUrl: "", qty: 1, unitPrice: 0 }])}
                             >
                                 <Plus className="h-3.5 w-3.5" />
                                 افزودن ردیف
@@ -327,9 +365,18 @@ export default function AdminBudgetProposalsPage() {
                         </div>
                     </div>
 
-                    <div className="flex justify-end">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold text-zinc-700 dark:text-zinc-200">
+                            <input
+                                type="checkbox"
+                                checked={sendImmediately}
+                                onChange={(e) => setSendImmediately(e.target.checked)}
+                                className="h-4 w-4 accent-zinc-900 dark:accent-white"
+                            />
+                            ارسال فوری برای تایید مشتری
+                        </label>
                         <Button type="submit" disabled={!projectId || endpointUnavailable} loading={isBusy("create-proposal")}>
-                            ارسال پروپوزال برای مشتری
+                            {sendImmediately ? "ارسال پروپوزال برای مشتری" : "ذخیره پیش‌نویس پروپوزال"}
                         </Button>
                     </div>
                 </form>
@@ -403,13 +450,13 @@ export default function AdminBudgetProposalsPage() {
                 title="ثبت گزارش اجرا و تکمیل پروپوزال"
             >
                 <form onSubmit={handleComplete} className="space-y-4">
-                    <Field label="گزارش اجرا">
-                        <Textarea value={reportText} onChange={(e) => setReportText(e.target.value)} required placeholder="شرح اقدامات انجام‌شده و نتایج..." />
+                    <Field label="گزارش اجرا (حداقل ۵ کاراکتر)">
+                        <Textarea value={reportText} onChange={(e) => setReportText(e.target.value)} minLength={5} required placeholder="شرح اقدامات انجام‌شده و نتایج..." />
                     </Field>
-                    <Field label="عنوان لینک گزارش (اختیاری)">
+                    <Field label="عنوان لینک منتشرشده (اختیاری)">
                         <Input value={reportLinkTitle} onChange={(e) => setReportLinkTitle(e.target.value)} placeholder="مشاهده رپورتاژ منتشرشده" />
                     </Field>
-                    <Field label="آدرس لینک (اختیاری)">
+                    <Field label="آدرس لینک منتشرشده (اختیاری)">
                         <Input type="url" value={reportLinkUrl} onChange={(e) => setReportLinkUrl(e.target.value)} dir="ltr" placeholder="https://..." />
                     </Field>
                     <div className="flex justify-end gap-2">

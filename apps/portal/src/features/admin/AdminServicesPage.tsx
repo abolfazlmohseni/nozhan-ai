@@ -7,6 +7,7 @@ import { useBusy } from "../../shared/hooks/useBusy";
 import { slugifyLatin } from "../../shared/constants/billing";
 import {
     Button,
+    DataTable,
     EmptyState,
     FeedbackBanner,
     Field,
@@ -113,23 +114,25 @@ function ServiceFormFields({
 }) {
     return (
         <div className="space-y-4">
-            <Field label="عنوان خدمت *">
-                <Input
-                    value={form.title}
-                    onChange={(e) => onChange({ title: e.target.value })}
-                    placeholder="مثلاً: سئو تخصصی سایت‌ها"
-                    required
-                />
-            </Field>
-            <Field label="نامک انگلیسی (Slug) *" hint="فقط حروف کوچک انگلیسی، عدد و خط تیره">
-                <Input
-                    value={form.slug}
-                    onChange={(e) => onChange({ slug: e.target.value })}
-                    placeholder="technical-seo"
-                    dir="ltr"
-                    required
-                />
-            </Field>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="عنوان خدمت *">
+                    <Input
+                        value={form.title}
+                        onChange={(e) => onChange({ title: e.target.value })}
+                        placeholder="مثلاً: سئو تخصصی سایت‌ها"
+                        required
+                    />
+                </Field>
+                <Field label="نامک انگلیسی (Slug) *" hint="فقط حروف کوچک انگلیسی، عدد و خط تیره">
+                    <Input
+                        value={form.slug}
+                        onChange={(e) => onChange({ slug: e.target.value })}
+                        placeholder="technical-seo"
+                        dir="ltr"
+                        required
+                    />
+                </Field>
+            </div>
             <Field label="خلاصه کوتاه *" hint="حداکثر ۵۰۰ کاراکتر — در کارت‌های صفحه اصلی و فهرست خدمات نمایش داده می‌شود">
                 <Textarea
                     value={form.summary}
@@ -212,6 +215,7 @@ export default function AdminServicesPage() {
     const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
     const { isBusy, run } = useBusy();
 
+    const [createOpen, setCreateOpen] = useState(false);
     const [createForm, setCreateForm] = useState<ServiceFormState>(EMPTY_FORM);
     const [editingId, setEditingId] = useState<string | null>(null);
     const [editForm, setEditForm] = useState<ServiceFormState>(EMPTY_FORM);
@@ -247,6 +251,7 @@ export default function AdminServicesPage() {
                     body: JSON.stringify(payload),
                 });
                 setCreateForm(EMPTY_FORM);
+                setCreateOpen(false);
                 setFeedback({ type: "success", text: "خدمت جدید با موفقیت ایجاد شد." });
                 await load();
             } catch (err) {
@@ -317,11 +322,19 @@ export default function AdminServicesPage() {
                 subtitle="ایجاد، ویرایش و انتشار خدمات اصلی نمایش‌داده‌شده در سایت عمومی و کاتالوگ."
                 actions={
                     <div className="flex flex-wrap gap-2">
-                        <Link to="/admin/plans"><Button variant="secondary" size="sm">پلن‌ها و مایل‌استون‌ها</Button></Link>
-                        <Link to="/admin/categories"><Button variant="secondary" size="sm">دسته‌بندی و قابلیت‌ها</Button></Link>
+                        <Link to="/admin/plans">
+                            <Button variant="secondary" size="sm">پلن‌ها و مایل‌استون‌ها</Button>
+                        </Link>
+                        <Link to="/admin/categories">
+                            <Button variant="secondary" size="sm">دسته‌بندی و قابلیت‌ها</Button>
+                        </Link>
                         <Button variant="secondary" size="sm" loading={isBusy("refresh")} onClick={() => void run("refresh", load)}>
                             <RefreshCw className="h-4 w-4" />
                             بروزرسانی
+                        </Button>
+                        <Button size="sm" onClick={() => setCreateOpen(true)}>
+                            <PlusCircle className="h-4 w-4" />
+                            ایجاد خدمت جدید
                         </Button>
                     </div>
                 }
@@ -331,61 +344,61 @@ export default function AdminServicesPage() {
                 <FeedbackBanner type={feedback.type} message={feedback.text} onDismiss={() => setFeedback(null)} />
             )}
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-                <GlassCard className="xl:col-span-2">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
-                        <PlusCircle className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
-                        ایجاد خدمت جدید
-                    </h2>
-                    <form onSubmit={handleCreate} className="space-y-4">
-                        <ServiceFormFields
-                            form={createForm}
-                            onChange={(patch) => setCreateForm((prev) => ({ ...prev, ...patch }))}
-                        />
-                        <Button type="submit" loading={isBusy("create-service")} className="w-full">
-                            ثبت خدمت
-                        </Button>
-                    </form>
-                </GlassCard>
-
-                <GlassCard className="xl:col-span-3">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
-                        <Sparkles className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
-                        فهرست خدمات ({services.length})
-                    </h2>
-                    {loading ? (
-                        <LoadingInline />
-                    ) : services.length === 0 ? (
-                        <EmptyState title="هنوز خدمتی ثبت نشده است" description="از فرم کناری اولین خدمت را اضافه کنید." />
-                    ) : (
-                        <div className="space-y-3">
-                            {services.map((s) => {
-                                const id = String(s.id ?? "");
-                                const plansCount = Array.isArray(s.plans) ? s.plans.length : 0;
-                                return (
-                                    <div
-                                        key={id}
-                                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-card)] bg-zinc-50/80 p-4 dark:bg-white/[0.025]"
-                                    >
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-sm font-black text-zinc-900 dark:text-white">
-                                                {String(s.title ?? s.name ?? s.slug ?? id)}
+            <GlassCard>
+                <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
+                    <Sparkles className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
+                    فهرست خدمات ({services.length})
+                </h2>
+                {loading ? (
+                    <LoadingInline />
+                ) : services.length === 0 ? (
+                    <EmptyState
+                        title="هنوز خدمتی ثبت نشده است"
+                        description="با کلیک روی دکمه «ایجاد خدمت جدید» اولین خدمت کاتالوگ را اضافه کنید."
+                        action={
+                            <Button size="sm" onClick={() => setCreateOpen(true)}>
+                                <PlusCircle className="h-4 w-4" />
+                                ایجاد خدمت جدید
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <DataTable headers={["عنوان خدمت", "نامک (Slug)", "تعداد پلن", "ترتیب", "وضعیت", "عملیات"]}>
+                        {services.map((s) => {
+                            const id = String(s.id ?? "");
+                            const plansCount = Array.isArray(s.plans) ? s.plans.length : 0;
+                            return (
+                                <tr key={id} className="transition hover:bg-zinc-900/[0.02] dark:hover:bg-white/[0.02]">
+                                    <td className="px-4 py-3">
+                                        <p className="font-bold text-zinc-900 dark:text-white">
+                                            {String(s.title ?? s.name ?? s.slug ?? id)}
+                                        </p>
+                                        {Boolean(s.summary) && (
+                                            <p className="mt-0.5 max-w-xs truncate text-xs text-zinc-500 dark:text-zinc-400">
+                                                {String(s.summary)}
                                             </p>
-                                            {Boolean(s.summary) && (
-                                                <p className="mt-1 line-clamp-1 text-xs text-zinc-500 dark:text-zinc-400">
-                                                    {String(s.summary)}
-                                                </p>
+                                        )}
+                                    </td>
+                                    <td className="px-4 py-3 font-mono text-xs text-zinc-500 dark:text-zinc-400" dir="ltr">
+                                        {String(s.slug ?? "—")}
+                                    </td>
+                                    <td className="px-4 py-3 text-xs text-zinc-700 dark:text-zinc-300">
+                                        {plansCount} پلن
+                                    </td>
+                                    <td className="px-4 py-3 text-xs text-zinc-500 dark:text-zinc-400">
+                                        {String(s.sortOrder ?? 0)}
+                                    </td>
+                                    <td className="px-4 py-3">
+                                        <div className="flex flex-col items-start gap-0.5">
+                                            <StatusBadge status={s.isPublished ? "PUBLISHED" : "DRAFT"} />
+                                            {Boolean(s.isFeatured) && (
+                                                <span className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                                                    ویژه
+                                                </span>
                                             )}
-                                            <div className="mt-2 flex flex-wrap items-center gap-2">
-                                                <span className="font-mono text-xs text-zinc-500 dark:text-zinc-400" dir="ltr">
-                                                    {String(s.slug ?? "")}
-                                                </span>
-                                                <StatusBadge status={s.isPublished ? "PUBLISHED" : "DRAFT"} />
-                                                <span className="text-xs text-zinc-500 tabular-nums dark:text-zinc-400">
-                                                    {plansCount} پلن
-                                                </span>
-                                            </div>
                                         </div>
+                                    </td>
+                                    <td className="px-4 py-3">
                                         <div className="flex flex-wrap gap-2">
                                             <Button variant="secondary" size="sm" onClick={() => openEdit(s)}>
                                                 <Pencil className="h-3.5 w-3.5" />
@@ -404,18 +417,42 @@ export default function AdminServicesPage() {
                                                 <Trash2 className="h-3.5 w-3.5" />
                                             </Button>
                                         </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    )}
-                </GlassCard>
-            </div>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </DataTable>
+                )}
+            </GlassCard>
+
+            <Modal
+                open={createOpen}
+                onClose={() => setCreateOpen(false)}
+                title="ایجاد خدمت جدید"
+                maxWidth="max-w-2xl"
+            >
+                <form onSubmit={handleCreate} className="space-y-4">
+                    <ServiceFormFields
+                        form={createForm}
+                        onChange={(patch) => setCreateForm((prev) => ({ ...prev, ...patch }))}
+                    />
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button type="button" variant="secondary" onClick={() => setCreateOpen(false)}>
+                            انصراف
+                        </Button>
+                        <Button type="submit" loading={isBusy("create-service")}>
+                            <PlusCircle className="h-4 w-4" />
+                            ثبت خدمت
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
 
             <Modal
                 open={Boolean(editingId)}
                 onClose={() => setEditingId(null)}
                 title="ویرایش خدمت"
+                maxWidth="max-w-2xl"
             >
                 <form onSubmit={handleUpdate} className="space-y-4">
                     <ServiceFormFields

@@ -3,6 +3,7 @@ import { Layers, Plus, PlusCircle, RefreshCw, Trash2 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { extractItems, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
+import { resolvePortalError } from "../../shared/api/errorMessages";
 import { useBusy } from "../../shared/hooks/useBusy";
 import {
     BILLING_PERIOD_OPTIONS,
@@ -190,7 +191,7 @@ export default function AdminPlansPage() {
                 setFeedback({ type: "success", text: "پلن جدید با موفقیت ایجاد شد." });
                 await loadServiceData(serviceId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ایجاد پلن" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در ایجاد پلن") });
             }
         });
     };
@@ -203,7 +204,7 @@ export default function AdminPlansPage() {
                 setFeedback({ type: "success", text: "پلن حذف شد." });
                 await loadServiceData(serviceId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در حذف پلن" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در حذف پلن") });
             }
         });
     };

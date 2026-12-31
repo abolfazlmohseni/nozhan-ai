@@ -7,11 +7,13 @@ import { useBusy } from "../../shared/hooks/useBusy";
 import { registerSessionCompany, useKnownCompanies } from "../../shared/components/Pickers";
 import {
     Button,
+    DataTable,
     EmptyState,
     FeedbackBanner,
     Field,
     GlassCard,
     Input,
+    Modal,
     SectionHeader,
     Select,
 } from "../../shared/components/UiPrimitives";
@@ -47,6 +49,7 @@ const COMPANY_ERROR_MAP: Record<string, string> = {
 export default function AdminCompaniesPage() {
     const companies = useKnownCompanies();
     const { isBusy, run } = useBusy();
+    const [addOpen, setAddOpen] = useState(false);
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
     const [name, setName] = useState("");
@@ -105,6 +108,7 @@ export default function AdminCompaniesPage() {
                 setOwnerPhone("");
                 setIndustryKey("");
                 setCustomIndustry("");
+                setAddOpen(false);
                 setFeedback({
                     type: "success",
                     text: `شرکت «${createdName}» با موفقیت ایجاد شد و به فهرست انتخابگرهای پنل اضافه گردید.`,
@@ -135,6 +139,10 @@ export default function AdminCompaniesPage() {
                         <Link to="/admin/projects">
                             <Button variant="secondary" size="sm">صفحه پروژه‌ها</Button>
                         </Link>
+                        <Button size="sm" onClick={() => setAddOpen(true)}>
+                            <PlusCircle className="h-4 w-4" />
+                            ایجاد شرکت جدید
+                        </Button>
                     </div>
                 }
             />
@@ -143,111 +151,46 @@ export default function AdminCompaniesPage() {
                 <FeedbackBanner type={feedback.type} message={feedback.text} onDismiss={() => setFeedback(null)} />
             )}
 
-            <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
-                <GlassCard className="xl:col-span-2">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
-                        <PlusCircle className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
-                        ایجاد شرکت جدید
-                    </h2>
-                    <form onSubmit={handleCreate} className="space-y-4">
-                        <Field label="نام شرکت یا کسب‌وکار *">
-                            <Input
-                                value={name}
-                                onChange={(e) => setName(e.target.value)}
-                                placeholder="مثلاً: فناوری هوشمند نوژان"
-                                required
-                            />
-                        </Field>
-                        <Field label="شماره موبایل مالک شرکت *" hint="فرمت: 09xxxxxxxxx">
-                            <Input
-                                value={ownerPhone}
-                                onChange={(e) => setOwnerPhone(e.target.value)}
-                                placeholder="09123456789"
-                                dir="ltr"
-                                required
-                            />
-                        </Field>
-                        <Field label="نوع مشتری">
-                            <Select
-                                value={customerType}
-                                onChange={(e) => setCustomerType(e.target.value as "INDIVIDUAL" | "ORGANIZATION")}
-                            >
-                                <option value="ORGANIZATION">حقوقی (سازمان / شرکت)</option>
-                                <option value="INDIVIDUAL">حقیقی (شخص)</option>
-                            </Select>
-                        </Field>
-                        <Field
-                            label="حوزه فعالیت (اختیاری)"
-                            hint="بک‌اند شناسه انگلیسی استاندارد دریافت می‌کند؛ از لیست انتخاب کنید."
-                        >
-                            <Select
-                                value={industryKey}
-                                onChange={(e) => setIndustryKey(e.target.value)}
-                            >
-                                {INDUSTRY_OPTIONS.map((opt) => (
-                                    <option key={opt.value || "none"} value={opt.value}>
-                                        {opt.label}
-                                    </option>
-                                ))}
-                            </Select>
-                        </Field>
-                        {industryKey === "other" && (
-                            <Field
-                                label="شناسه انگلیسی حوزه فعالیت"
-                                hint="فقط حروف کوچک انگلیسی، عدد و خط تیره (مثال: pet-shop)"
-                            >
-                                <Input
-                                    value={customIndustry}
-                                    onChange={(e) => setCustomIndustry(e.target.value)}
-                                    placeholder="custom-industry"
-                                    dir="ltr"
-                                    required
-                                />
-                            </Field>
-                        )}
-                        <Button type="submit" loading={isBusy("create-company")} className="w-full">
-                            <PlusCircle className="h-4 w-4" />
-                            ثبت شرکت جدید
-                        </Button>
-                    </form>
+            {lastCreated && (
+                <div className="flex items-start gap-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3.5 text-xs text-emerald-800 dark:text-emerald-300">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                    <div className="min-w-0">
+                        <p className="font-bold">آخرین شرکت ثبت‌شده: {lastCreated.name}</p>
+                        <p className="mt-0.5 truncate font-mono opacity-80" dir="ltr">{lastCreated.id}</p>
+                    </div>
+                </div>
+            )}
 
-                    {lastCreated && (
-                        <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-xs text-emerald-800 dark:text-emerald-300">
-                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-                            <div className="min-w-0">
-                                <p className="font-bold">آخرین شرکت ثبت‌شده: {lastCreated.name}</p>
-                                <p className="mt-0.5 truncate font-mono opacity-80" dir="ltr">{lastCreated.id}</p>
-                            </div>
-                        </div>
-                    )}
-                </GlassCard>
-
-                <GlassCard className="xl:col-span-3">
-                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
+            <GlassCard>
+                <div className="mb-4">
+                    <h2 className="flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
                         <Building2 className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
                         شرکت‌های در دسترس این نشست ({companies.length})
                     </h2>
-                    <p className="mb-4 text-xs leading-6 text-zinc-500 dark:text-zinc-400">
-                        بک‌اند در حال حاضر endpoint فهرست سراسری شرکت‌ها (GET /admin/companies) را ندارد؛ بنابراین شرکت‌هایی که حساب شما به آن‌ها دسترسی دارد و شرکت‌هایی که در این نشست می‌سازید در اینجا و در تمام انتخابگرهای پنل با نام نمایش داده می‌شوند.
+                    <p className="mt-1.5 text-xs leading-6 text-zinc-500 dark:text-zinc-400">
+                        بک‌اند در حال حاضر endpoint فهرست سراسری شرکت‌ها (GET /admin/companies) را ندارد؛ بنابراین شرکت‌هایی که حساب شما به آن‌ها دسترسی دارد و شرکت‌هایی که در این نشست می‌سازید در اینجا نمایش داده می‌شوند.
                     </p>
-                    {companies.length === 0 ? (
-                        <EmptyState
-                            title="هنوز شرکتی در این نشست ثبت نشده است"
-                            description="از فرم کناری یک شرکت جدید ایجاد کنید تا بلافاصله در این فهرست و همه انتخابگرها ظاهر شود."
-                        />
-                    ) : (
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                            {companies.map((c) => (
-                                <div
-                                    key={c.id}
-                                    className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-card)] bg-zinc-50/80 p-4 dark:bg-white/[0.025]"
-                                >
-                                    <div>
-                                        <p className="text-sm font-black text-zinc-900 dark:text-white">{c.label}</p>
-                                        {c.sublabel && (
-                                            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{c.sublabel}</p>
-                                        )}
-                                    </div>
+                </div>
+
+                {companies.length === 0 ? (
+                    <EmptyState
+                        title="هنوز شرکتی در این نشست ثبت نشده است"
+                        description="روی دکمه «ایجاد شرکت جدید» کلیک کنید تا بلافاصله در این جدول و همه انتخابگرها ظاهر شود."
+                        action={
+                            <Button size="sm" onClick={() => setAddOpen(true)}>
+                                <PlusCircle className="h-4 w-4" />
+                                ایجاد شرکت جدید
+                            </Button>
+                        }
+                    />
+                ) : (
+                    <DataTable headers={["نام شرکت", "نوع مشتری", "شناسه", "عملیات سریع"]}>
+                        {companies.map((c) => (
+                            <tr key={c.id} className="transition hover:bg-zinc-900/[0.02] dark:hover:bg-white/[0.02]">
+                                <td className="px-4 py-3 font-bold text-zinc-900 dark:text-white">{c.label}</td>
+                                <td className="px-4 py-3 text-xs text-zinc-600 dark:text-zinc-300">{c.sublabel ?? "—"}</td>
+                                <td className="px-4 py-3 font-mono text-xs text-zinc-500 dark:text-zinc-400" dir="ltr">{c.id}</td>
+                                <td className="px-4 py-3">
                                     <div className="flex flex-wrap gap-2">
                                         <Link to={`/admin/projects?companyId=${encodeURIComponent(c.id)}`}>
                                             <Button variant="secondary" size="sm">پروژه‌ها</Button>
@@ -259,12 +202,81 @@ export default function AdminCompaniesPage() {
                                             <Button variant="secondary" size="sm">پرسنل</Button>
                                         </Link>
                                     </div>
-                                </div>
+                                </td>
+                            </tr>
+                        ))}
+                    </DataTable>
+                )}
+            </GlassCard>
+
+            <Modal open={addOpen} onClose={() => setAddOpen(false)} title="ایجاد شرکت جدید">
+                <form onSubmit={handleCreate} className="space-y-4">
+                    <Field label="نام شرکت یا کسب‌وکار *">
+                        <Input
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            placeholder="مثلاً: فناوری هوشمند نوژان"
+                            required
+                        />
+                    </Field>
+                    <Field label="شماره موبایل مالک شرکت *" hint="فرمت: 09xxxxxxxxx">
+                        <Input
+                            value={ownerPhone}
+                            onChange={(e) => setOwnerPhone(e.target.value)}
+                            placeholder="09123456789"
+                            dir="ltr"
+                            required
+                        />
+                    </Field>
+                    <Field label="نوع مشتری">
+                        <Select
+                            value={customerType}
+                            onChange={(e) => setCustomerType(e.target.value as "INDIVIDUAL" | "ORGANIZATION")}
+                        >
+                            <option value="ORGANIZATION">حقوقی (سازمان / شرکت)</option>
+                            <option value="INDIVIDUAL">حقیقی (شخص)</option>
+                        </Select>
+                    </Field>
+                    <Field
+                        label="حوزه فعالیت (اختیاری)"
+                        hint="بک‌اند شناسه انگلیسی استاندارد دریافت می‌کند؛ از لیست انتخاب کنید."
+                    >
+                        <Select
+                            value={industryKey}
+                            onChange={(e) => setIndustryKey(e.target.value)}
+                        >
+                            {INDUSTRY_OPTIONS.map((opt) => (
+                                <option key={opt.value || "none"} value={opt.value}>
+                                    {opt.label}
+                                </option>
                             ))}
-                        </div>
+                        </Select>
+                    </Field>
+                    {industryKey === "other" && (
+                        <Field
+                            label="شناسه انگلیسی حوزه فعالیت"
+                            hint="فقط حروف کوچک انگلیسی، عدد و خط تیره (مثال: pet-shop)"
+                        >
+                            <Input
+                                value={customIndustry}
+                                onChange={(e) => setCustomIndustry(e.target.value)}
+                                placeholder="custom-industry"
+                                dir="ltr"
+                                required
+                            />
+                        </Field>
                     )}
-                </GlassCard>
-            </div>
+                    <div className="flex justify-end gap-2 pt-2">
+                        <Button variant="secondary" type="button" onClick={() => setAddOpen(false)}>
+                            انصراف
+                        </Button>
+                        <Button type="submit" loading={isBusy("create-company")}>
+                            <PlusCircle className="h-4 w-4" />
+                            ثبت شرکت جدید
+                        </Button>
+                    </div>
+                </form>
+            </Modal>
         </div>
     );
 }

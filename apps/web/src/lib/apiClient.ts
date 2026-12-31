@@ -48,9 +48,9 @@ export async function apiRequest<T>(
     options: ApiRequestOptions = {}
 ): Promise<T> {
     const {
-        timeoutMs = 3500,
-        cacheTtlMs = 30_000,
-        skipCache = false,
+        timeoutMs = 8000,
+        cacheTtlMs = 0,
+        skipCache = true,
         headers,
         ...rest
     } = options;
@@ -77,6 +77,7 @@ export async function apiRequest<T>(
 
         try {
             const response = await fetch(url, {
+                cache: "no-store",
                 ...rest,
                 signal: controller.signal,
                 headers: {

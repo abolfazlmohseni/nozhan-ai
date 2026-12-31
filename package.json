@@ -1,9 +1,20 @@
 {
     "name": "nozhantech-agency-os",
     "private": true,
+    "workspaces": [
+        "apps/web",
+        "apps/portal"
+    ],
     "scripts": {
+        "dev": "npm --prefix apps/web run dev -- -p 3000 -H 0.0.0.0",
         "dev:web": "npm --prefix apps/web run dev",
+        "dev:portal": "npm --prefix apps/portal run dev",
+        "build": "npm --prefix apps/web run build",
         "build:web": "npm --prefix apps/web run build",
-        "lint:web": "npm --prefix apps/web run lint"
+        "build:portal": "npm --prefix apps/portal run build",
+        "start": "npm --prefix apps/web run start",
+        "lint": "npm --prefix apps/web run lint",
+        "lint:web": "npm --prefix apps/web run lint",
+        "lint:portal": "npm --prefix apps/portal run lint"
     }
 }

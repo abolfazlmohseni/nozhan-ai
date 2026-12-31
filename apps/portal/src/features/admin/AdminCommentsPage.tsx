@@ -11,8 +11,9 @@ import {
     Trash2,
     X,
 } from "lucide-react";
-import { extractItems, portalApi } from "../../shared/api/client";
+import { ApiError, extractItems, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
+import { resolvePortalError } from "../../shared/api/errorMessages";
 import { useBusy } from "../../shared/hooks/useBusy";
 import { COMMENT_STATUS_LABELS, COMMENT_TARGET_TYPES } from "../../shared/constants/billing";
 import {
@@ -39,6 +40,7 @@ export default function AdminCommentsPage() {
     });
     const [comments, setComments] = useState<Array<Record<string, unknown>>>([]);
     const [loading, setLoading] = useState(true);
+    const [endpointUnavailable, setEndpointUnavailable] = useState(false);
     const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
     const { isBusy, run } = useBusy();
 
@@ -61,13 +63,17 @@ export default function AdminCommentsPage() {
     const [scopeKey, setScopeKey] = useState("GLOBAL");
     const [commentsEnabled, setCommentsEnabled] = useState(true);
     const [requireApproval, setRequireApproval] = useState(true);
+    const [autoApproveVerifiedUsers, setAutoApproveVerifiedUsers] = useState(false);
     const [allowGuestComments, setAllowGuestComments] = useState(true);
     const [allowRatings, setAllowRatings] = useState(true);
+    const [maxNestingDepth, setMaxNestingDepth] = useState("5");
+    const [editWindowMinutes, setEditWindowMinutes] = useState("15");
     const [maxLinksAllowed, setMaxLinksAllowed] = useState("2");
     const [blockedWordsText, setBlockedWordsText] = useState("");
 
     const load = useCallback(async () => {
         setLoading(true);
+        setEndpointUnavailable(false);
         try {
             const qs = new URLSearchParams();
             if (statusFilter) qs.set("status", statusFilter);
@@ -80,13 +86,26 @@ export default function AdminCommentsPage() {
                 ),
                 portalApi<unknown>(`${API.admin.comments}?${qs.toString()}`),
             ]);
+            const isMissing = (reason: unknown) => {
+                const msg = reason instanceof Error ? reason.message : "";
+                return (reason instanceof ApiError && reason.status === 404) || msg.includes("Cannot GET");
+            };
+            if (
+                (sRes.status === "rejected" && isMissing(sRes.reason)) ||
+                (cRes.status === "rejected" && isMissing(cRes.reason))
+            ) {
+                setEndpointUnavailable(true);
+                setComments([]);
+                setSelectedIds([]);
+                return;
+            }
             if (sRes.status === "fulfilled") setStats(sRes.value);
             if (cRes.status === "fulfilled") {
                 setComments(extractItems(cRes.value));
                 setSelectedIds([]);
             }
         } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در دریافت دیدگاه‌ها" });
+            setFeedback({ type: "error", text: resolvePortalError(err, "خطا در دریافت دیدگاه‌ها") });
         } finally {
             setLoading(false);
         }
@@ -182,9 +201,12 @@ export default function AdminCommentsPage() {
                     body: JSON.stringify({
                         commentsEnabled,
                         requireApproval,
+                        autoApproveVerifiedUsers,
                         allowGuestComments,
                         allowRatings,
-                        maxLinksAllowed: Number(maxLinksAllowed) || 0,
+                        maxNestingDepth: Math.max(1, Math.min(10, Number(maxNestingDepth) || 5)),
+                        editWindowMinutes: Math.max(0, Math.min(1440, Number(editWindowMinutes) || 0)),
+                        maxLinksAllowed: Math.max(0, Math.min(20, Number(maxLinksAllowed) || 0)),
                         blockedWords: blockedWordsText
                             .split(",")
                             .map((w) => w.trim())
@@ -194,7 +216,7 @@ export default function AdminCommentsPage() {
                 setSettingsOpen(false);
                 setFeedback({ type: "success", text: `تنظیمات دیدگاه برای محدوده ${scopeKey} ذخیره شد.` });
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ذخیره تنظیمات" });
+                setFeedback({ type: "error", text: resolvePortalError(err, "خطا در ذخیره تنظیمات") });
             }
         });
     };
@@ -223,6 +245,13 @@ export default function AdminCommentsPage() {
                     </div>
                 }
             />
+
+            {endpointUnavailable && (
+                <FeedbackBanner
+                    type="info"
+                    message="ماژول دیدگاه‌ها (/admin/comments) در مستندات OpenAPI تعریف شده اما پیاده‌سازی آن هنوز در سورس بک‌اند (apps/api/src/modules) اضافه نشده است. پس از افزودن ماژول به بک‌اند، این صفحه به‌صورت خودکار فعال می‌شود."
+                />
+            )}
 
             {feedback && (
                 <FeedbackBanner type={feedback.type} message={feedback.text} onDismiss={() => setFeedback(null)} />
@@ -366,14 +395,23 @@ export default function AdminCommentsPage() {
                         </Select>
                     </Field>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold"><input type="checkbox" checked={commentsEnabled} onChange={(e) => setCommentsEnabled(e.target.checked)} className="h-4 w-4 accent-[#08738C]" /> فعال بودن دیدگاه‌ها</label>
-                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold"><input type="checkbox" checked={requireApproval} onChange={(e) => setRequireApproval(e.target.checked)} className="h-4 w-4 accent-[#08738C]" /> نیاز به تایید ادمین</label>
-                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold"><input type="checkbox" checked={allowGuestComments} onChange={(e) => setAllowGuestComments(e.target.checked)} className="h-4 w-4 accent-[#08738C]" /> اجازه نظر کاربر مهمان</label>
-                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold"><input type="checkbox" checked={allowRatings} onChange={(e) => setAllowRatings(e.target.checked)} className="h-4 w-4 accent-[#08738C]" /> فعال بودن امتیازدهی</label>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold"><input type="checkbox" checked={commentsEnabled} onChange={(e) => setCommentsEnabled(e.target.checked)} className="h-4 w-4 accent-zinc-900 dark:accent-white" /> فعال بودن دیدگاه‌ها</label>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold"><input type="checkbox" checked={requireApproval} onChange={(e) => setRequireApproval(e.target.checked)} className="h-4 w-4 accent-zinc-900 dark:accent-white" /> نیاز به تایید ادمین</label>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold"><input type="checkbox" checked={autoApproveVerifiedUsers} onChange={(e) => setAutoApproveVerifiedUsers(e.target.checked)} className="h-4 w-4 accent-zinc-900 dark:accent-white" /> تایید خودکار کاربران احرازشده</label>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold"><input type="checkbox" checked={allowGuestComments} onChange={(e) => setAllowGuestComments(e.target.checked)} className="h-4 w-4 accent-zinc-900 dark:accent-white" /> اجازه نظر کاربر مهمان</label>
+                        <label className="flex cursor-pointer items-center gap-2 text-xs font-bold"><input type="checkbox" checked={allowRatings} onChange={(e) => setAllowRatings(e.target.checked)} className="h-4 w-4 accent-zinc-900 dark:accent-white" /> فعال بودن امتیازدهی</label>
                     </div>
-                    <Field label="حداکثر لینک مجاز در متن">
-                        <Input type="number" min={0} max={20} value={maxLinksAllowed} onChange={(e) => setMaxLinksAllowed(e.target.value)} dir="ltr" />
-                    </Field>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                        <Field label="حداکثر لینک مجاز">
+                            <Input type="number" min={0} max={20} value={maxLinksAllowed} onChange={(e) => setMaxLinksAllowed(e.target.value)} dir="ltr" />
+                        </Field>
+                        <Field label="عمق پاسخ‌های تودرتو">
+                            <Input type="number" min={1} max={10} value={maxNestingDepth} onChange={(e) => setMaxNestingDepth(e.target.value)} dir="ltr" />
+                        </Field>
+                        <Field label="مهلت ویرایش (دقیقه)">
+                            <Input type="number" min={0} max={1440} value={editWindowMinutes} onChange={(e) => setEditWindowMinutes(e.target.value)} dir="ltr" />
+                        </Field>
+                    </div>
                     <Field label="کلمات مسدودشده (با کاما جدا کنید)">
                         <Textarea value={blockedWordsText} onChange={(e) => setBlockedWordsText(e.target.value)} placeholder="spam, casino, ..." />
                     </Field>
