@@ -17,6 +17,22 @@ import {
     Textarea,
 } from "../../shared/components/UiPrimitives";
 
+const CATEGORY_ERROR_MAP: Record<string, string> = {
+    INVALID_TITLE: "عنوان دسته‌بندی الزامی است و حداکثر باید ۱۵۰ کاراکتر باشد.",
+    INVALID_SLUG: "نامک انگلیسی (Slug) نامعتبر است. فقط حروف کوچک انگلیسی، عدد و خط تیره مجاز است.",
+    INVALID_DESCRIPTION: "توضیحات نامعتبر است (حداکثر ۵۰۰ کاراکتر).",
+    SERVICE_CATEGORY_SLUG_EXISTS: "دسته‌بندی با این نامک انگلیسی برای این خدمت قبلاً ثبت شده است.",
+    INVALID_CAPABILITY_CODE: "کد انگلیسی قابلیت نامعتبر است (مثلاً multi-lang).",
+    INVALID_CAPABILITY_NAME: "نام قابلیت الزامی است (حداکثر ۱۵۰ کاراکتر).",
+    INVALID_UNIT_PRICE: "قیمت واحد باید عدد صحیح غیرمنفی باشد.",
+    CAPABILITY_CODE_EXISTS: "قابلیتی با این کد برای این خدمت قبلاً ثبت شده است.",
+};
+
+function friendlyCategoryError(err: unknown, fallback: string): string {
+    const raw = err instanceof Error ? err.message : "";
+    return CATEGORY_ERROR_MAP[raw] ?? (raw || fallback);
+}
+
 export default function AdminCategoriesPage() {
     const [serviceId, setServiceId] = useState("");
     const [categories, setCategories] = useState<Array<Record<string, unknown>>>([]);
@@ -59,13 +75,24 @@ export default function AdminCategoriesPage() {
     const handleCreateCategory = async (e: FormEvent) => {
         e.preventDefault();
         if (!serviceId) return;
+        const cleanTitle = catName.trim();
+        const cleanSlug = slugifyLatin((catSlug || catName).toLowerCase());
+        if (!cleanTitle) {
+            setFeedback({ type: "error", text: CATEGORY_ERROR_MAP.INVALID_TITLE });
+            return;
+        }
+        if (!cleanSlug || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(cleanSlug)) {
+            setFeedback({ type: "error", text: CATEGORY_ERROR_MAP.INVALID_SLUG });
+            return;
+        }
+        setFeedback(null);
         await run("create-category", async () => {
             try {
                 await portalApi(API.admin.serviceCategories(serviceId), {
                     method: "POST",
                     body: JSON.stringify({
-                        name: catName.trim(),
-                        slug: slugifyLatin(catSlug || catName),
+                        title: cleanTitle,
+                        slug: cleanSlug,
                         description: catDesc.trim() || undefined,
                     }),
                 });
@@ -75,7 +102,7 @@ export default function AdminCategoriesPage() {
                 setFeedback({ type: "success", text: "دسته‌بندی جدید ایجاد شد." });
                 await load(serviceId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ایجاد دسته‌بندی" });
+                setFeedback({ type: "error", text: friendlyCategoryError(err, "خطا در ایجاد دسته‌بندی") });
             }
         });
     };
@@ -83,14 +110,25 @@ export default function AdminCategoriesPage() {
     const handleCreateCapability = async (e: FormEvent) => {
         e.preventDefault();
         if (!serviceId) return;
+        const cleanName = capName.trim();
+        const cleanCode = slugifyLatin((capCode || capName).toLowerCase());
+        if (!cleanName) {
+            setFeedback({ type: "error", text: CATEGORY_ERROR_MAP.INVALID_CAPABILITY_NAME });
+            return;
+        }
+        if (!cleanCode) {
+            setFeedback({ type: "error", text: CATEGORY_ERROR_MAP.INVALID_CAPABILITY_CODE });
+            return;
+        }
+        setFeedback(null);
         await run("create-capability", async () => {
             try {
                 await portalApi(API.admin.serviceCapabilities(serviceId), {
                     method: "POST",
                     body: JSON.stringify({
-                        name: capName.trim(),
-                        code: slugifyLatin(capCode || capName),
-                        unitPrice: Number(capPrice || 0),
+                        name: cleanName,
+                        code: cleanCode,
+                        unitPrice: Math.max(0, Math.trunc(Number(capPrice || 0))),
                     }),
                 });
                 setCapName("");
@@ -99,7 +137,7 @@ export default function AdminCategoriesPage() {
                 setFeedback({ type: "success", text: "قابلیت قیمت‌دار ایجاد شد." });
                 await load(serviceId);
             } catch (err) {
-                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ایجاد قابلیت" });
+                setFeedback({ type: "error", text: friendlyCategoryError(err, "خطا در ایجاد قابلیت") });
             }
         });
     };
@@ -158,7 +196,7 @@ export default function AdminCategoriesPage() {
                     </h2>
                     <form onSubmit={handleCreateCategory} className="space-y-3">
                         <Field label="نام دسته‌بندی"><Input value={catName} onChange={(e) => setCatName(e.target.value)} required /></Field>
-                        <Field label="نامک انگلیسی"><Input value={catSlug} onChange={(e) => setCatSlug(e.target.value)} placeholder="enterprise" dir="ltr" required /></Field>
+                        <Field label="نامک انگلیسی"><Input value={catSlug} onChange={(e) => setCatSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))} placeholder="enterprise" dir="ltr" required /></Field>
                         <Field label="توضیحات (اختیاری)"><Textarea value={catDesc} onChange={(e) => setCatDesc(e.target.value)} /></Field>
                         <Button type="submit" disabled={!serviceId} loading={isBusy("create-category")}>
                             <PlusCircle className="h-4 w-4" /> افزودن دسته‌بندی
@@ -172,8 +210,9 @@ export default function AdminCategoriesPage() {
                                     return (
                                         <div key={id} className="flex items-center justify-between rounded-xl border border-slate-200/70 p-3 dark:border-white/10">
                                             <div>
-                                                <p className="text-sm font-bold text-slate-900 dark:text-white">{String(c.name ?? id)}</p>
+                                                <p className="text-sm font-bold text-slate-900 dark:text-white">{String(c.title ?? c.name ?? id)}</p>
                                                 <p className="text-xs text-slate-500" dir="ltr">{String(c.slug ?? "")}</p>
+                                                {c.description ? <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{String(c.description)}</p> : null}
                                             </div>
                                             <Button variant="danger" size="sm" loading={isBusy(`del-cat-${id}`)} onClick={() => void handleDeleteCategory(id)}>
                                                 <Trash2 className="h-3.5 w-3.5" />
@@ -193,7 +232,7 @@ export default function AdminCategoriesPage() {
                     </h2>
                     <form onSubmit={handleCreateCapability} className="space-y-3">
                         <Field label="نام قابلیت"><Input value={capName} onChange={(e) => setCapName(e.target.value)} required /></Field>
-                        <Field label="کد انگلیسی"><Input value={capCode} onChange={(e) => setCapCode(e.target.value)} placeholder="multi-lang" dir="ltr" required /></Field>
+                        <Field label="کد انگلیسی"><Input value={capCode} onChange={(e) => setCapCode(e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, "-"))} placeholder="multi-lang" dir="ltr" required /></Field>
                         <Field label="قیمت واحد (ریال)"><Input type="number" min={0} value={capPrice} onChange={(e) => setCapPrice(e.target.value)} dir="ltr" required /></Field>
                         <Button type="submit" disabled={!serviceId} loading={isBusy("create-capability")}>
                             <PlusCircle className="h-4 w-4" /> افزودن قابلیت

@@ -91,7 +91,7 @@ export default function AdminCompanyStaffPage() {
                 setStaffMemberId("");
                 setCustomRoleTitle("");
                 setFeedback({ type: "success", text: "پرسنل با موفقیت به شرکت تخصیص داده شد." });
-                notifyEntityChanged();
+                notifyEntityChanged("staff");
                 await Promise.allSettled([load(companyId), refreshMe()]);
             } catch (err) {
                 setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در تخصیص پرسنل" });
@@ -111,7 +111,7 @@ export default function AdminCompanyStaffPage() {
                     })
                 );
                 setFeedback({ type: "success", text: "تخصیص پرسنل لغو شد." });
-                notifyEntityChanged();
+                notifyEntityChanged("staff");
                 await load(companyId);
             } catch (err) {
                 setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در حذف تخصیص" });

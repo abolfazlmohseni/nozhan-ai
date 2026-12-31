@@ -71,7 +71,7 @@ export default function AdminStaffPage() {
                 setSpecialty("");
                 setEmployeeCode("");
                 setFeedback({ type: "success", text: "پرسنل جدید با موفقیت ثبت شد." });
-                notifyEntityChanged();
+                notifyEntityChanged("staff");
                 await load();
             } catch (err) {
                 setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت پرسنل" });

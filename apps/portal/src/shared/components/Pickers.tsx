@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Keyboard, ListFilter, Loader2, Search } from "lucide-react";
 import { portalApi, extractItems } from "../api/client";
 import { API } from "../api/endpoints";
@@ -46,47 +46,87 @@ function saveMapToStorage(key: string, map: Map<string, EntityOption>) {
 
 const sessionCompanies = loadMapFromStorage(COMPANIES_STORAGE_KEY);
 const sessionProjects = loadMapFromStorage(PROJECTS_STORAGE_KEY);
-const listeners = new Set<() => void>();
-let entityVersion = 0;
 
-function notifyRegistry() {
-    entityVersion += 1;
-    for (const fn of listeners) fn();
+export type RegistryScope = "companies" | "projects" | "staff" | "all";
+const scopeListeners: Record<Exclude<RegistryScope, "all">, Set<() => void>> = {
+    companies: new Set(),
+    projects: new Set(),
+    staff: new Set(),
+};
+const scopeVersions: Record<Exclude<RegistryScope, "all">, number> = {
+    companies: 0,
+    projects: 0,
+    staff: 0,
+};
+
+function bumpScope(scope: Exclude<RegistryScope, "all">) {
+    scopeVersions[scope] += 1;
+    for (const fn of scopeListeners[scope]) fn();
 }
 
-export function notifyEntityChanged() {
-    notifyRegistry();
+export function notifyEntityChanged(scope: RegistryScope = "all") {
+    if (scope === "all") {
+        bumpScope("companies");
+        bumpScope("projects");
+        bumpScope("staff");
+        return;
+    }
+    bumpScope(scope);
 }
 
-export function registerSessionCompany(option: EntityOption) {
+/**
+ * Updates cached project entries without triggering fetch loops in ProjectSelect.
+ * Use `registerSessionProject` (with notify=true) only after user-initiated creates/updates.
+ */
+export function cacheSessionProjects(options: EntityOption[]) {
+    let changed = false;
+    for (const option of options) {
+        if (!option.id) continue;
+        const prev = sessionProjects.get(option.id);
+        if (
+            !prev ||
+            prev.label !== option.label ||
+            prev.sublabel !== option.sublabel ||
+            prev.companyId !== option.companyId
+        ) {
+            sessionProjects.set(option.id, option);
+            changed = true;
+        }
+    }
+    if (changed) {
+        saveMapToStorage(PROJECTS_STORAGE_KEY, sessionProjects);
+    }
+}
+
+export function registerSessionCompany(option: EntityOption, notify = true) {
     if (!option.id) return;
     sessionCompanies.set(option.id, option);
     saveMapToStorage(COMPANIES_STORAGE_KEY, sessionCompanies);
-    notifyRegistry();
+    if (notify) bumpScope("companies");
 }
 
-export function registerSessionProject(option: EntityOption) {
+export function registerSessionProject(option: EntityOption, notify = true) {
     if (!option.id) return;
     sessionProjects.set(option.id, option);
     saveMapToStorage(PROJECTS_STORAGE_KEY, sessionProjects);
-    notifyRegistry();
+    if (notify) bumpScope("projects");
 }
 
-function useRegistryTick(): number {
-    const [tick, setTick] = useState(entityVersion);
+function useScopeTick(scope: Exclude<RegistryScope, "all">): number {
+    const [tick, setTick] = useState(scopeVersions[scope]);
     useEffect(() => {
-        const fn = () => setTick(entityVersion);
-        listeners.add(fn);
+        const fn = () => setTick(scopeVersions[scope]);
+        scopeListeners[scope].add(fn);
         return () => {
-            listeners.delete(fn);
+            scopeListeners[scope].delete(fn);
         };
-    }, []);
+    }, [scope]);
     return tick;
 }
 
 export function useKnownCompanies(): EntityOption[] {
     const { me } = useAuth();
-    const tick = useRegistryTick();
+    const tick = useScopeTick("companies");
     return useMemo(() => {
         void tick;
         const map = new Map<string, EntityOption>();
@@ -102,7 +142,7 @@ export function useKnownCompanies(): EntityOption[] {
 
 export function useKnownProjects(companyId?: string): EntityOption[] {
     const { me } = useAuth();
-    const tick = useRegistryTick();
+    const tick = useScopeTick("projects");
     return useMemo(() => {
         void tick;
         const map = new Map<string, EntityOption>();
@@ -151,10 +191,10 @@ function HybridSelect({
     const [manual, setManual] = useState(false);
 
     useEffect(() => {
-        if (options.length === 0 && allowManual && value) {
+        if (!loading && options.length === 0 && allowManual && value) {
             setManual(true);
         }
-    }, [options.length, allowManual, value]);
+    }, [loading, options.length, allowManual, value]);
 
     if (manual && allowManual) {
         return (
@@ -266,7 +306,7 @@ export function ProjectSelect({
     placeholder?: string;
 }) {
     const known = useKnownProjects(companyId);
-    const tick = useRegistryTick();
+    const tick = useScopeTick("projects");
     const [fetched, setFetched] = useState<EntityOption[]>([]);
     const [loading, setLoading] = useState(false);
 
@@ -274,9 +314,11 @@ export function ProjectSelect({
         void tick;
         if (!companyId) {
             setFetched([]);
+            setLoading(false);
             return;
         }
         let cancelled = false;
+        setFetched([]);
         setLoading(true);
         portalApi<unknown>(API.companies.projects(companyId))
             .then((res) => {
@@ -285,10 +327,16 @@ export function ProjectSelect({
                     .map((p) => {
                         const id = String(p.id ?? "");
                         const name = String(p.name ?? p.code ?? id);
-                        if (id) registerSessionProject({ id, label: name, sublabel: p.code ? String(p.code) : undefined, companyId });
-                        return { id, label: name, sublabel: p.code ? String(p.code) : undefined, companyId };
+                        return {
+                            id,
+                            label: name,
+                            sublabel: p.code ? String(p.code) : undefined,
+                            companyId,
+                        };
                     })
                     .filter((x) => x.id);
+                // Persist silently to avoid triggering a self-re-fetch loop.
+                cacheSessionProjects(items);
                 setFetched(items);
             })
             .catch(() => {
@@ -339,6 +387,10 @@ export function ServiceSelect({
 }) {
     const [options, setOptions] = useState<EntityOption[]>([]);
     const [loading, setLoading] = useState(true);
+    const onLoadedRef = useRef(onServicesLoaded);
+    useEffect(() => {
+        onLoadedRef.current = onServicesLoaded;
+    }, [onServicesLoaded]);
 
     useEffect(() => {
         let cancelled = false;
@@ -347,7 +399,7 @@ export function ServiceSelect({
             .then((res) => {
                 if (cancelled) return;
                 const items = extractItems(res);
-                onServicesLoaded?.(items);
+                onLoadedRef.current?.(items);
                 setOptions(
                     items
                         .map((s) => ({
@@ -367,7 +419,7 @@ export function ServiceSelect({
         return () => {
             cancelled = true;
         };
-    }, [onServicesLoaded]);
+    }, []);
 
     return (
         <HybridSelect
@@ -461,7 +513,7 @@ export function StaffSelect({
     required?: boolean;
     placeholder?: string;
 }) {
-    const tick = useRegistryTick();
+    const tick = useScopeTick("staff");
     const [options, setOptions] = useState<EntityOption[]>([]);
     const [loading, setLoading] = useState(true);
 

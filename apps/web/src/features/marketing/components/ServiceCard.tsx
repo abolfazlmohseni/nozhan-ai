@@ -33,6 +33,8 @@ function ServiceIcon({ name }: { name: ServiceIconKey }) {
             return <Monitor className={iconClass} />;
         case "trending":
             return <TrendingUp className={iconClass} />;
+        default:
+            return <Sparkles className={iconClass} />;
     }
 }
 

@@ -27,7 +27,7 @@ import {
     type PathCardData,
 } from "../data/pathsAndMetrics";
 import { PROCESS_STEPS, type ProcessStepItem } from "../data/processSteps";
-import { SERVICES_LIST, type ServiceItem } from "../data/services";
+import { SERVICES_LIST, type ServiceIconKey, type ServiceItem } from "../data/services";
 import {
     ABOUT_FEATURES,
     STATS_ITEMS,
@@ -270,10 +270,70 @@ export async function getHomeConfig(): Promise<HomeConfigData> {
     };
 }
 
+const VALID_SERVICE_ICONS: ReadonlySet<string> = new Set([
+    "code",
+    "ai",
+    "shield",
+    "globe",
+    "monitor",
+    "trending",
+]);
+
+function normalizeServiceItem(
+    raw: Record<string, unknown>,
+    index: number
+): ServiceItem {
+    const base = SERVICES_LIST[index % SERVICES_LIST.length];
+    const title = String(raw.title ?? raw.name ?? base.title).trim() || base.title;
+    const shortDescription =
+        String(raw.shortDescription ?? raw.summary ?? raw.description ?? base.shortDescription).trim() ||
+        base.shortDescription;
+    const fullDescription =
+        String(raw.fullDescription ?? raw.description ?? raw.summary ?? base.fullDescription).trim() ||
+        shortDescription;
+
+    const rawHighlights = Array.isArray(raw.highlights)
+        ? raw.highlights
+        : Array.isArray(raw.features)
+            ? raw.features
+            : [];
+    const highlights = rawHighlights
+        .map((item) => String(item ?? "").trim())
+        .filter((item) => item.length > 0);
+
+    const rawIcon = typeof raw.icon === "string" ? raw.icon.trim().toLowerCase() : "";
+    const icon: ServiceIconKey = VALID_SERVICE_ICONS.has(rawIcon)
+        ? (rawIcon as ServiceIconKey)
+        : base.icon;
+
+    return {
+        id: String(raw.slug ?? raw.id ?? base.id),
+        title,
+        shortDescription,
+        fullDescription,
+        icon,
+        iconBoxLight:
+            typeof raw.iconBoxLight === "string" && raw.iconBoxLight.trim()
+                ? raw.iconBoxLight
+                : base.iconBoxLight,
+        iconBoxDark:
+            typeof raw.iconBoxDark === "string" && raw.iconBoxDark.trim()
+                ? raw.iconBoxDark
+                : base.iconBoxDark,
+        glowRgba:
+            typeof raw.glowRgba === "string" && raw.glowRgba.trim()
+                ? raw.glowRgba
+                : base.glowRgba,
+        highlights,
+    };
+}
+
 export async function getServicesList(): Promise<ServiceItem[]> {
     return fetchPublic<ServiceItem[]>("/public/services", SERVICES_LIST, (raw) => {
-        const list = extractArray<ServiceItem>(raw, ["items", "services", "data"]);
-        return list && list.length > 0 ? list : SERVICES_LIST;
+        const list = extractArray<Record<string, unknown>>(raw, ["items", "services", "data"]);
+        return list && list.length > 0
+            ? list.map((item, idx) => normalizeServiceItem(item, idx))
+            : SERVICES_LIST;
     });
 }
 
@@ -281,7 +341,10 @@ export async function getServiceBySlug(slug: string): Promise<ServiceItem | null
     return fetchPublic<ServiceItem | null>(
         `/public/services/${encodeURIComponent(slug)}`,
         null,
-        (raw) => unwrapSectionData<ServiceItem>(raw)
+        (raw) => {
+            const unwrapped = unwrapSectionData<Record<string, unknown>>(raw);
+            return unwrapped ? normalizeServiceItem(unwrapped, 0) : null;
+        }
     );
 }
 

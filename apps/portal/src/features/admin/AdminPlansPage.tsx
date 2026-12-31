@@ -256,7 +256,7 @@ export default function AdminPlansPage() {
                                 <option value="">بدون دسته‌بندی</option>
                                 {categories.map((c) => (
                                     <option key={String(c.id)} value={String(c.id)}>
-                                        {String(c.name ?? c.slug ?? c.id)}
+                                        {String(c.title ?? c.name ?? c.slug ?? c.id)}
                                     </option>
                                 ))}
                             </Select>

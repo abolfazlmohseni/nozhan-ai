@@ -71,20 +71,22 @@ export function ServiceDetailModal({ service, onClose }: ServiceDetailModalProps
                 </div>
 
                 <p className="mt-4 text-sm leading-8 text-slate-600 dark:text-slate-300">
-                    {service.fullDescription}
+                    {service.fullDescription || service.shortDescription}
                 </p>
 
-                <ul className="mt-5 space-y-2.5">
-                    {service.highlights.map((point) => (
-                        <li
-                            key={point}
-                            className="flex items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 sm:text-sm"
-                        >
-                            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#08738C] dark:text-cyan-400" />
-                            <span>{point}</span>
-                        </li>
-                    ))}
-                </ul>
+                {Array.isArray(service.highlights) && service.highlights.length > 0 && (
+                    <ul className="mt-5 space-y-2.5">
+                        {service.highlights.map((point, index) => (
+                            <li
+                                key={`${point}-${index}`}
+                                className="flex items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 sm:text-sm"
+                            >
+                                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#08738C] dark:text-cyan-400" />
+                                <span>{point}</span>
+                            </li>
+                        ))}
+                    </ul>
+                )}
 
                 <div className="mt-7 flex flex-wrap items-center justify-end gap-3">
                     <button

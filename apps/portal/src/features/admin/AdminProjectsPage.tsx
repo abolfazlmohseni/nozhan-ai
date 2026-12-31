@@ -6,7 +6,7 @@ import { API } from "../../shared/api/endpoints";
 import { useAuth } from "../../shared/auth/authContext";
 import { useBusy } from "../../shared/hooks/useBusy";
 import { slugifyLatin } from "../../shared/constants/billing";
-import { CompanySelect, registerSessionProject, useKnownCompanies } from "../../shared/components/Pickers";
+import { cacheSessionProjects, CompanySelect, registerSessionProject, useKnownCompanies } from "../../shared/components/Pickers";
 import {
     Button,
     EmptyState,
@@ -52,17 +52,19 @@ export default function AdminProjectsPage() {
             const res = await portalApi<unknown>(API.companies.projects(cid));
             const items = extractItems(res);
             setProjects(items);
-            for (const p of items) {
-                const id = String(p.id ?? "");
-                if (id) {
-                    registerSessionProject({
-                        id,
-                        label: String(p.name ?? p.code ?? id),
-                        sublabel: p.code ? String(p.code) : undefined,
-                        companyId: cid,
-                    });
-                }
-            }
+            cacheSessionProjects(
+                items
+                    .map((p) => {
+                        const id = String(p.id ?? "");
+                        return {
+                            id,
+                            label: String(p.name ?? p.code ?? id),
+                            sublabel: p.code ? String(p.code) : undefined,
+                            companyId: cid,
+                        };
+                    })
+                    .filter((x) => x.id)
+            );
         } catch (err) {
             setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در دریافت پروژه‌ها" });
             setProjects([]);
