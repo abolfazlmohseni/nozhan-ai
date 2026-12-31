@@ -3,13 +3,17 @@ import { PrismaModule } from '../../prisma/prisma.module.js';
 import { IdentityModule } from '../identity/identity.module.js';
 import { AuthorizationModule } from '../authorization/authorization.module.js';
 import { StorageModule } from '../storage/storage.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { BillingService } from './billing.service.js';
+import { BudgetProposalsService } from './budget-proposals.service.js';
 import {
+  AdminBudgetProposalsController,
   AdminInvoicesController,
   AdminOfflinePaymentsController,
   AdminPaymentGatewaySettingsController,
   AdminPaymentMethodsController,
   AdminPlanMilestonesController,
+  AdminProjectBudgetProposalsController,
   AdminProjectFinanceController,
   AdminSubscriptionsController,
   AdminWalletController,
@@ -20,6 +24,7 @@ import {
   CustomerContractPaymentsController,
   InvoicesController,
   ProjectBillingController,
+  ProjectBudgetProposalsController,
   PublicPlanMilestonesController,
   ZibalCallbackController,
 } from './billing.controller.js';
@@ -31,7 +36,7 @@ import { PaymentMethodsService } from './payment-methods.service.js';
 import { SubscriptionsService } from './subscriptions.service.js';
 
 @Module({
-  imports: [PrismaModule, IdentityModule, AuthorizationModule, StorageModule],
+  imports: [PrismaModule, IdentityModule, AuthorizationModule, StorageModule, NotificationsModule],
   controllers: [
     AdminPaymentGatewaySettingsController,
     AdminPlanMilestonesController,
@@ -50,8 +55,11 @@ import { SubscriptionsService } from './subscriptions.service.js';
     AdminPaymentMethodsController,
     AdminOfflinePaymentsController,
     CompanyPaymentMethodsController,
+    AdminProjectBudgetProposalsController,
+    AdminBudgetProposalsController,
+    ProjectBudgetProposalsController,
   ],
-  providers: [BillingService, InvoicesService, InvoicePdfService, LedgerService, SubscriptionsService, PaymentMethodsService, ZibalGateway],
-  exports: [ZibalGateway, InvoicesService, InvoicePdfService, LedgerService, SubscriptionsService, PaymentMethodsService],
+  providers: [BillingService, BudgetProposalsService, InvoicesService, InvoicePdfService, LedgerService, SubscriptionsService, PaymentMethodsService, ZibalGateway],
+  exports: [ZibalGateway, BudgetProposalsService, InvoicesService, InvoicePdfService, LedgerService, SubscriptionsService, PaymentMethodsService],
 })
 export class BillingModule {}

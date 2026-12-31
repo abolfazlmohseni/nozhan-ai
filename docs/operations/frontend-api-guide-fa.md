@@ -307,6 +307,37 @@ TRUST_PROXY=false
 - **تیکتینگ مشتری و ادمین:** `POST/GET /companies/:companyId/tickets`، `GET /tickets/:ticketId`، `POST /tickets/:ticketId/messages`، `POST /tickets/:ticketId/close` و پنل کارشناس `GET /admin/tickets`، `PATCH /admin/tickets/:ticketId`، `POST /admin/tickets/:ticketId/messages` (پشتیبانی از یادداشت داخلی مخفی با `isInternal: true`).
 - **وبلاگ و مقالات:** عمومی `GET /public/article-categories`، `GET /public/articles`، `GET /public/articles/:slug` و مدیریت ادمین `/admin/article-categories` و `/admin/articles` + `POST /admin/articles/:articleId/publish`.
 
+### ه) خدمات دوره‌ای منعطف (سئو ماهانه/دوماهه/سفارشی) و پروپوزال هزینه‌های خارج از قرارداد (رپورتاژ آگهی)
+- **دوره‌های پرداخت منعطف روی پلن‌ها و اشتراک‌ها:**
+  - هنگام تعریف/ویرایش پلن (`POST/PATCH /admin/services/:serviceId/plans`) می‌توان `isRecurring: true`، `billingPeriod` و در صورت نیاز `customIntervalValue` ثبت کرد.
+  - مقادیر پشتیبانی‌شده `billingPeriod`: `WEEKLY` (هفتگی)، `MONTHLY` (ماهانه)، `BI_MONTHLY` (هر ۲ ماه)، `QUARTERLY` (فصلی/۳ ماهه)، `SEMI_ANNUAL` (۶ ماهه)، `ANNUAL` (سالانه)، `CUSTOM_DAYS` (هر N روز، ۱ تا ۳۶۵) و `CUSTOM_MONTHS` (هر N ماه، ۱ تا ۶۰).
+  - هنگام ساخت اشتراک (`POST /admin/billing/subscriptions`) و تمدید خودکار/دستی (`POST /admin/billing/subscriptions/:subscriptionId/renew`) نیز همین دوره‌ها و `customIntervalValue` محاسبه می‌شوند.
+- **پروپوزال بودجه اضافه (خارج از قرارداد و اشتراک ماهانه — مثل رپورتاژ آگهی سئو، بک‌لینک، کمپین تبلیغاتی):**
+  1. ارسال پروپوزال و لیست رسانه‌ها/آیتم‌ها توسط تیم سئو/ادمین: `POST /admin/projects/:projectId/budget-proposals` (`category`: `REPORTAGE` | `BACKLINK` | `AD_CAMPAIGN` | `PLUGIN_OR_THEME` | `CONTENT_PRODUCTION` | `CUSTOM_ADDON` + آرایه `items` + `taxRateBps` + `sendImmediately: true`) ⟵ اعلان درون‌برنامه‌ای و پوش نوتیفیکیشن برای مشتری ارسال می‌شود.
+  2. مشاهده لیست پروپوزال‌ها توسط مشتری: `GET /projects/:projectId/budget-proposals`.
+  3. تایید یا رد توسط مشتری:
+     - تایید (نیازمند IP ایران): `POST /projects/:projectId/budget-proposals/:proposalId/approve` ⟵ به‌صورت خودکار یک **فاکتور رسمی مجزا** (`ISSUED`) صادر و به پروپوزال متصل می‌شود و وضعیت به `APPROVED_AWAITING_PAYMENT` می‌رود.
+     - رد با دلیل: `POST /projects/:projectId/budget-proposals/:proposalId/reject`.
+  4. پس از پرداخت فاکتور (آنلاین، کیف پول یا کارت‌به‌کارت تاییدشده): `POST /admin/budget-proposals/:proposalId/mark-paid` وضعیت را به `PAID_IN_PROGRESS` می‌برد.
+  5. ثبت گزارش نهایی اجرا (لینک‌های منتشرشده رپورتاژ + فایل‌های پیوست گزارش) و بستن پروپوزال: `POST /admin/budget-proposals/:proposalId/complete` ⟵ وضعیت `COMPLETED` و ارسال اعلان/پوش به مشتری.
+
+### و) ماژول مستقل کامنت چندسطحه و چندمقصده (`Comments` — برای وبلاگ، نمونه‌کارها، خدمات و آموزش‌ها)
+- **پشتیبانی از هر موجودیت با `targetType` + `targetId`:** مقادیر `ARTICLE` (مقالات وبلاگ)، `SERVICE` (خدمات)، `PORTFOLIO` (نمونه‌کارها)، `TUTORIAL` (آموزش‌ها) و `CUSTOM`.
+- **دریافت تنظیمات عمومی و درخت چندسطحه کامنت‌ها:**
+  - تنظیمات فعال یک بخش: `GET /public/comments/settings/:targetType`
+  - درخت چندسطحه کامنت‌های تاییدشده + آمار امتیاز (۱ تا ۵ ستاره) و لایک کاربر فعلی: `GET /public/comments/:targetType/:targetId?page=1&limit=20&sort=newest|oldest|popular`
+- **ثبت کامنت یا پاسخ در چند سطح (مهمان یا کاربر لاگین‌شده):**
+  - `POST /public/comments` (با `targetType`، `targetId`، `body`، اختیاری `parentId`، اختیاری `rating: 1..5` روی کامنت ریشه، و برای مهمان `guestName` + `guestEmail`). اگر هدر `Authorization: Bearer` ارسال شود، خودکار به حساب کاربر متصل می‌شود و در صورت کارمند بودن برچسب `isOfficialReply: true` می‌گیرد.
+- **لایک/دیسلایک، گزارش تخلف و ویرایش/حذف توسط خود کاربر:**
+  - `POST /public/comments/:commentId/react` (`{ "type": "LIKE" | "DISLIKE" }`)
+  - `POST /public/comments/:commentId/report` (`{ "reason": "..." }`)
+  - `PATCH /comments/:commentId` (در بازه مجاز `editWindowMinutes`) و `DELETE /comments/:commentId`
+- **پنل مدیریت کامنت‌ها و تنظیمات تایید/ضداسپم (دسترسی `public-content.manage`):**
+  - تنظیمات سراسری (`GLOBAL`) یا اختصاصی برای هر `targetType` (مثل فعال/غیرفعال، نیاز به تایید `requireApproval`، تایید خودکار کاربران تاییدشده `autoApproveVerifiedUsers`، اجازه مهمان، فعال بودن ستاره/امتیاز `allowRatings`، حداکثر عمق پاسخ `maxNestingDepth`، حداکثر تعداد لینک و لیست `blockedWords`): `GET /admin/comments/settings` و `PUT /admin/comments/settings/:scopeKey`
+  - صف بررسی و آمار داشبورد: `GET /admin/comments` (فیلتر `status`، `targetType`، `targetId`، `reportedOnly`، `q`) و `GET /admin/comments/stats`
+  - تایید/رد/اسپم/مخفی تکی و گروهی: `PATCH /admin/comments/:commentId/moderate` و `POST /admin/comments/bulk-moderate`
+  - پاسخ رسمی ادمین (تایید خودکار + اعلان به نویسنده کامنت والد)، پین کردن و حذف: `POST /admin/comments/:commentId/reply`، `PATCH /admin/comments/:commentId/pin`، `DELETE /admin/comments/:commentId`
+
 ---
 
 ## ۸. تست سریع سلامت کل پروژه

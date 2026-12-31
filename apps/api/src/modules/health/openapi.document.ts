@@ -1800,7 +1800,8 @@ const RAW_OPENAPI_DOCUMENT = {
               siteId: { type: ['string', 'null'], format: 'uuid' },
               servicePlanId: { type: ['string', 'null'], format: 'uuid' },
               title: { type: 'string', maxLength: 200 },
-              billingPeriod: { type: 'string', enum: ['MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL'] },
+              billingPeriod: { type: 'string', enum: ['WEEKLY', 'MONTHLY', 'BI_MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL', 'CUSTOM_DAYS', 'CUSTOM_MONTHS'] },
+              customIntervalValue: { type: ['integer', 'null'], minimum: 1, maximum: 365, description: 'Required when billingPeriod is CUSTOM_DAYS (1..365) or CUSTOM_MONTHS (1..60)' },
               price: { type: 'integer', minimum: 0 },
               currency: { type: 'string', default: 'IRR' },
               graceDays: { type: 'integer', minimum: 0, maximum: 90, default: 7 },
@@ -1878,6 +1879,167 @@ const RAW_OPENAPI_DOCUMENT = {
         summary: 'List recurring subscriptions for a company (requires company.billing.read or billing.manage)',
         parameters: [uuidParam('companyId', 'Company UUID')],
         responses: stdResponses('200', 'Company subscriptions', true),
+      },
+    },
+    '/admin/projects/{projectId}/budget-proposals': {
+      get: {
+        tags: ['Billing'],
+        security: bearer,
+        summary: 'List extra-budget proposals (e.g. SEO reportage, backlinks, ad campaigns) for a project',
+        parameters: [
+          uuidParam('projectId', 'Project UUID'),
+          queryParam('status', 'Optional status filter', { type: 'string', enum: ['DRAFT', 'AWAITING_CLIENT_APPROVAL', 'APPROVED_AWAITING_PAYMENT', 'PAID_IN_PROGRESS', 'COMPLETED', 'REJECTED', 'CANCELLED'] }),
+        ],
+        responses: stdResponses('200', 'Project budget proposals', true),
+      },
+      post: {
+        tags: ['Billing'],
+        security: bearer,
+        summary: 'Create and optionally send an extra-budget proposal (e.g. SEO reportage package) outside contract/subscription',
+        parameters: [uuidParam('projectId', 'Project UUID')],
+        requestBody: jsonBody(
+          {
+            type: 'object',
+            required: ['category', 'title', 'items'],
+            properties: {
+              category: { type: 'string', enum: ['REPORTAGE', 'BACKLINK', 'AD_CAMPAIGN', 'PLUGIN_OR_THEME', 'CONTENT_PRODUCTION', 'CUSTOM_ADDON'] },
+              title: { type: 'string', maxLength: 250 },
+              description: { type: ['string', 'null'], maxLength: 5000 },
+              periodLabel: { type: ['string', 'null'], maxLength: 80, example: 'فروردین ۱۴۰۵' },
+              items: {
+                type: 'array',
+                minItems: 1,
+                maxItems: 100,
+                items: {
+                  type: 'object',
+                  required: ['title', 'qty', 'unitPrice'],
+                  properties: {
+                    title: { type: 'string' },
+                    mediaName: { type: ['string', 'null'] },
+                    targetUrl: { type: ['string', 'null'] },
+                    qty: { type: 'integer', minimum: 1 },
+                    unitPrice: { type: 'integer', minimum: 0 },
+                    note: { type: ['string', 'null'] },
+                  },
+                },
+              },
+              taxRateBps: { type: 'integer', minimum: 0, maximum: 10000, default: 0 },
+              currency: { type: 'string', default: 'IRR' },
+              sendImmediately: { type: 'boolean', default: true },
+              expiresAt: { type: ['string', 'null'], format: 'date-time' },
+            },
+          },
+          {
+            category: 'REPORTAGE',
+            title: 'پکیج رپورتاژ آگهی فروردین ۱۴۰۵',
+            description: 'خرید ۳ رپورتاژ خبری با لینک فالو برای تقویت صفحه خدمات طراحی سایت',
+            periodLabel: 'فروردین ۱۴۰۵',
+            taxRateBps: 1000,
+            sendImmediately: true,
+            items: [
+              { title: 'رپورتاژ زومیت', mediaName: 'Zoomit', targetUrl: 'https://client.ir/web-design', qty: 1, unitPrice: 120000000 },
+              { title: 'رپورتاژ دیجیاتو', mediaName: 'Digiato', targetUrl: 'https://client.ir/seo', qty: 2, unitPrice: 80000000 },
+            ],
+          },
+        ),
+        responses: stdResponses('201', 'Budget proposal created', true),
+      },
+    },
+    '/admin/budget-proposals/{proposalId}/mark-paid': {
+      post: {
+        tags: ['Billing'],
+        security: bearer,
+        summary: 'Sync paid invoice status and move extra-budget proposal to PAID_IN_PROGRESS',
+        parameters: [uuidParam('proposalId', 'Budget proposal UUID')],
+        responses: stdResponses('200', 'Proposal moved to PAID_IN_PROGRESS', true),
+      },
+    },
+    '/admin/budget-proposals/{proposalId}/complete': {
+      post: {
+        tags: ['Billing'],
+        security: bearer,
+        summary: 'Submit final execution report with published URLs/attachments and notify customer',
+        parameters: [uuidParam('proposalId', 'Budget proposal UUID')],
+        requestBody: jsonBody(
+          {
+            type: 'object',
+            required: ['executionReportText'],
+            properties: {
+              executionReportText: { type: 'string', minLength: 5, maxLength: 10000 },
+              publishedUrls: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                  required: ['url'],
+                  properties: {
+                    title: { type: 'string' },
+                    url: { type: 'string', format: 'uri' },
+                    publishedAt: { type: ['string', 'null'] },
+                  },
+                },
+              },
+              reportAttachmentAssetIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+            },
+          },
+          {
+            executionReportText: 'تمامی رپورتاژها با انکرتکست‌های تاییدشده منتشر و ایندکس شدند.',
+            publishedUrls: [
+              { title: 'رپورتاژ زومیت', url: 'https://www.zoomit.ir/advertorial/sample-1' },
+            ],
+          },
+        ),
+        responses: stdResponses('200', 'Proposal completed with execution report', true),
+      },
+    },
+    '/projects/{projectId}/budget-proposals': {
+      get: {
+        tags: ['Billing'],
+        security: bearer,
+        summary: 'List extra-budget proposals sent to customer for a project (requires project.billing.read)',
+        parameters: [uuidParam('projectId', 'Project UUID')],
+        responses: stdResponses('200', 'Customer project budget proposals', true),
+      },
+    },
+    '/projects/{projectId}/budget-proposals/{proposalId}/approve': {
+      post: {
+        tags: ['Billing'],
+        security: bearer,
+        summary: 'Customer approves extra-budget proposal (Iran IP required) and system auto-issues a separate official invoice',
+        parameters: [
+          uuidParam('projectId', 'Project UUID'),
+          uuidParam('proposalId', 'Budget proposal UUID'),
+        ],
+        requestBody: jsonBody(
+          {
+            type: 'object',
+            properties: {
+              note: { type: ['string', 'null'], maxLength: 2000 },
+            },
+          },
+          { note: 'مورد تایید است، لطفاً اجرا شود.' },
+        ),
+        responses: stdResponses('200', 'Proposal approved and separate invoice issued', true),
+      },
+    },
+    '/projects/{projectId}/budget-proposals/{proposalId}/reject': {
+      post: {
+        tags: ['Billing'],
+        security: bearer,
+        summary: 'Customer rejects an extra-budget proposal with optional reason',
+        parameters: [
+          uuidParam('projectId', 'Project UUID'),
+          uuidParam('proposalId', 'Budget proposal UUID'),
+        ],
+        requestBody: jsonBody(
+          {
+            type: 'object',
+            properties: {
+              note: { type: ['string', 'null'], maxLength: 2000 },
+            },
+          },
+          { note: 'این ماه بودجه رپورتاژ نداریم.' },
+        ),
+        responses: stdResponses('200', 'Proposal rejected', true),
       },
     },
 
@@ -3921,6 +4083,255 @@ const RAW_OPENAPI_DOCUMENT = {
     },
     '/admin/articles/{articleId}/publish': {
       post: { tags: ['CMS'], security: bearer, summary: 'Publish a draft article', parameters: [uuidParam('articleId', 'Article UUID')], responses: stdResponses('200', 'Article published', true) },
+    },
+
+    // Polymorphic Multi-Level Comments Module (Articles, Services, Portfolio, Tutorials, Custom)
+    '/public/comments/settings/{targetType}': {
+      get: {
+        tags: ['Comments'],
+        summary: 'Read effective public comment settings for a target type (ARTICLE, SERVICE, PORTFOLIO, TUTORIAL, CUSTOM)',
+        parameters: [strParam('targetType', 'Comment target type (ARTICLE | SERVICE | PORTFOLIO | TUTORIAL | CUSTOM)')],
+        responses: stdResponses('200', 'Effective public comment settings'),
+      },
+    },
+    '/public/comments/{targetType}/{targetId}': {
+      get: {
+        tags: ['Comments'],
+        summary: 'List approved comments as a nested multi-level tree with rating summary and optional user reactions',
+        parameters: [
+          strParam('targetType', 'Target type (ARTICLE | SERVICE | PORTFOLIO | TUTORIAL | CUSTOM)'),
+          strParam('targetId', 'Target UUID or slug/key'),
+          queryParam('page', 'Root comment page number', { type: 'integer', default: 1 }),
+          queryParam('limit', 'Root comments per page (max 50)', { type: 'integer', default: 20 }),
+          queryParam('sort', 'Sort order (newest | oldest | popular)', { type: 'string', enum: ['newest', 'oldest', 'popular'] }),
+        ],
+        responses: stdResponses('200', 'Nested comments tree with stats'),
+      },
+    },
+    '/public/comments': {
+      post: {
+        tags: ['Comments'],
+        summary: 'Post a new root comment or multi-level reply (supports guests or authenticated users, optional 1-5 rating, anti-spam & moderation)',
+        requestBody: jsonBody(
+          {
+            type: 'object',
+            required: ['targetType', 'targetId', 'body'],
+            properties: {
+              targetType: { type: 'string', enum: ['ARTICLE', 'SERVICE', 'PORTFOLIO', 'TUTORIAL', 'CUSTOM'] },
+              targetId: { type: 'string', maxLength: 160 },
+              parentId: { type: ['string', 'null'], format: 'uuid' },
+              guestName: { type: ['string', 'null'], maxLength: 120 },
+              guestEmail: { type: ['string', 'null'], format: 'email' },
+              body: { type: 'string', minLength: 2, maxLength: 10000 },
+              rating: { type: ['integer', 'null'], minimum: 1, maximum: 5 },
+            },
+          },
+          {
+            targetType: 'PORTFOLIO',
+            targetId: 'shop-demo-1',
+            guestName: 'سارا محمدی',
+            guestEmail: 'sara@example.ir',
+            body: 'نمونه کار بسیار حرفه‌ای و سریع بود!',
+            rating: 5,
+          },
+        ),
+        responses: stdResponses('201', 'Comment submitted'),
+      },
+    },
+    '/public/comments/{commentId}/react': {
+      post: {
+        tags: ['Comments'],
+        summary: 'Toggle or switch LIKE / DISLIKE reaction on an approved comment',
+        parameters: [uuidParam('commentId', 'Comment UUID')],
+        requestBody: jsonBody(
+          { type: 'object', required: ['type'], properties: { type: { type: 'string', enum: ['LIKE', 'DISLIKE'] } } },
+          { type: 'LIKE' },
+        ),
+        responses: stdResponses('200', 'Updated reaction counts'),
+      },
+    },
+    '/public/comments/{commentId}/report': {
+      post: {
+        tags: ['Comments'],
+        summary: 'Report an approved comment as spam or abusive',
+        parameters: [uuidParam('commentId', 'Comment UUID')],
+        requestBody: jsonBody(
+          { type: 'object', required: ['reason'], properties: { reason: { type: 'string', minLength: 3, maxLength: 500 } } },
+          { reason: 'محتوای تبلیغاتی و اسپم' },
+        ),
+        responses: stdResponses('200', 'Comment reported'),
+      },
+    },
+    '/comments/{commentId}': {
+      patch: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'Edit own comment within the configured edit window',
+        parameters: [uuidParam('commentId', 'Comment UUID')],
+        requestBody: jsonBody(
+          { type: 'object', required: ['body'], properties: { body: { type: 'string', minLength: 2, maxLength: 10000 } } },
+          { body: 'متن ویرایش‌شده دیدگاه' },
+        ),
+        responses: stdResponses('200', 'Comment updated', true),
+      },
+      delete: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'Soft-delete own comment',
+        parameters: [uuidParam('commentId', 'Comment UUID')],
+        responses: stdResponses('200', 'Comment deleted', true),
+      },
+    },
+    '/admin/comments/settings': {
+      get: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'List default and per-scope (GLOBAL, ARTICLE, SERVICE, PORTFOLIO, TUTORIAL, CUSTOM) comment settings',
+        responses: stdResponses('200', 'Comment settings', true),
+      },
+    },
+    '/admin/comments/settings/{scopeKey}': {
+      put: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'Configure comment moderation, guest access, ratings, nesting depth, and anti-spam rules for GLOBAL or a specific targetType',
+        parameters: [strParam('scopeKey', 'GLOBAL | ARTICLE | SERVICE | PORTFOLIO | TUTORIAL | CUSTOM')],
+        requestBody: jsonBody(
+          {
+            type: 'object',
+            properties: {
+              commentsEnabled: { type: 'boolean' },
+              requireApproval: { type: 'boolean' },
+              autoApproveVerifiedUsers: { type: 'boolean' },
+              allowGuestComments: { type: 'boolean' },
+              allowRatings: { type: 'boolean' },
+              maxNestingDepth: { type: 'integer', minimum: 1, maximum: 10 },
+              maxBodyLength: { type: 'integer', minimum: 50, maximum: 10000 },
+              maxLinksAllowed: { type: 'integer', minimum: 0, maximum: 20 },
+              editWindowMinutes: { type: 'integer', minimum: 0, maximum: 1440 },
+              blockedWords: { type: 'array', items: { type: 'string' } },
+            },
+          },
+          {
+            commentsEnabled: true,
+            requireApproval: true,
+            autoApproveVerifiedUsers: true,
+            allowGuestComments: true,
+            allowRatings: true,
+            maxNestingDepth: 5,
+            maxLinksAllowed: 1,
+            blockedWords: ['کلمه-ممنوعه'],
+          },
+        ),
+        responses: stdResponses('200', 'Comment settings saved', true),
+      },
+    },
+    '/admin/comments/stats': {
+      get: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'Get moderation dashboard statistics (counts by status & reported count)',
+        responses: stdResponses('200', 'Comment moderation stats', true),
+      },
+    },
+    '/admin/comments': {
+      get: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'List and filter comments moderation queue (status, targetType, targetId, reportedOnly, search)',
+        parameters: [
+          queryParam('status', 'Filter by status', { type: 'string', enum: ['PENDING', 'APPROVED', 'REJECTED', 'SPAM', 'HIDDEN'] }),
+          queryParam('targetType', 'Filter by target type', { type: 'string', enum: ['ARTICLE', 'SERVICE', 'PORTFOLIO', 'TUTORIAL', 'CUSTOM'] }),
+          queryParam('targetId', 'Filter by target ID/slug', { type: 'string' }),
+          queryParam('reportedOnly', 'Only show reported comments', { type: 'boolean' }),
+          queryParam('q', 'Search body, guest name/email, or IP', { type: 'string' }),
+          queryParam('page', 'Page number', { type: 'integer', default: 1 }),
+          queryParam('limit', 'Items per page', { type: 'integer', default: 20 }),
+        ],
+        responses: stdResponses('200', 'Admin comment queue', true),
+      },
+    },
+    '/admin/comments/bulk-moderate': {
+      post: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'Bulk approve, reject, mark spam, hide, or soft-delete multiple comments',
+        requestBody: jsonBody(
+          {
+            type: 'object',
+            required: ['commentIds', 'action'],
+            properties: {
+              commentIds: { type: 'array', minItems: 1, maxItems: 200, items: { type: 'string', format: 'uuid' } },
+              action: { type: 'string', enum: ['APPROVE', 'REJECT', 'SPAM', 'HIDE', 'DELETE'] },
+            },
+          },
+          { commentIds: ['11111111-1111-4111-8111-111111111111'], action: 'APPROVE' },
+        ),
+        responses: stdResponses('200', 'Bulk moderation completed', true),
+      },
+    },
+    '/admin/comments/{commentId}/moderate': {
+      patch: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'Moderate a comment (approve, reject, spam, hide) with optional note and pin flag',
+        parameters: [uuidParam('commentId', 'Comment UUID')],
+        requestBody: jsonBody(
+          {
+            type: 'object',
+            required: ['status'],
+            properties: {
+              status: { type: 'string', enum: ['PENDING', 'APPROVED', 'REJECTED', 'SPAM', 'HIDDEN'] },
+              moderationNote: { type: ['string', 'null'], maxLength: 500 },
+              isPinned: { type: 'boolean' },
+            },
+          },
+          { status: 'APPROVED', moderationNote: 'تایید شد', isPinned: false },
+        ),
+        responses: stdResponses('200', 'Comment moderated', true),
+      },
+    },
+    '/admin/comments/{commentId}/reply': {
+      post: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'Post an official staff/admin reply (auto-approved, sends notification to parent author)',
+        parameters: [uuidParam('commentId', 'Parent comment UUID')],
+        requestBody: jsonBody(
+          {
+            type: 'object',
+            required: ['body'],
+            properties: {
+              body: { type: 'string', minLength: 2, maxLength: 10000 },
+              approveParent: { type: 'boolean', default: false },
+            },
+          },
+          { body: 'ممنون از نظر ارزشمند شما!', approveParent: true },
+        ),
+        responses: stdResponses('201', 'Official reply posted', true),
+      },
+    },
+    '/admin/comments/{commentId}/pin': {
+      patch: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'Pin or unpin a comment to the top of its target thread',
+        parameters: [uuidParam('commentId', 'Comment UUID')],
+        requestBody: jsonBody(
+          { type: 'object', required: ['isPinned'], properties: { isPinned: { type: 'boolean' } } },
+          { isPinned: true },
+        ),
+        responses: stdResponses('200', 'Comment pin state updated', true),
+      },
+    },
+    '/admin/comments/{commentId}': {
+      delete: {
+        tags: ['Comments'],
+        security: bearer,
+        summary: 'Soft-delete a comment as admin',
+        parameters: [uuidParam('commentId', 'Comment UUID')],
+        responses: stdResponses('200', 'Comment deleted', true),
+      },
     },
   },
 };

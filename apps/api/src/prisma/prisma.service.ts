@@ -31,18 +31,10 @@ export class PrismaService
   }
 
   async onModuleInit(): Promise<void> {
-    try {
-      await this.$connect();
-    } catch {
-      console.warn('[AI Studio] Database not connected — mock/offline mode');
-    }
+    await this.$connect();
   }
 
   async onModuleDestroy(): Promise<void> {
-    try {
-      await this.$disconnect();
-    } catch {
-      // ignore disconnect errors when DB was never connected
-    }
+    await this.$disconnect();
   }
 }

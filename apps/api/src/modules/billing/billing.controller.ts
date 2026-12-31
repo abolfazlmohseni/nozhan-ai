@@ -4,6 +4,7 @@ import type { RequestWithId } from '../../common/http/request-id.middleware.js';
 import { RequireIranIp } from '../../common/security/iran-ip.guard.js';
 import { SessionGuard } from '../identity/session.guard.js';
 import { BillingService } from './billing.service.js';
+import { BudgetProposalsService } from './budget-proposals.service.js';
 import { ZibalGateway } from './gateways/zibal.gateway.js';
 import { InvoicesService } from './invoices.service.js';
 import { LedgerService } from './ledger.service.js';
@@ -346,5 +347,91 @@ export class CompanyPaymentMethodsController {
     @Req() req: RequestWithId & { authUser: { id: string } },
   ) {
     return this.paymentMethods.submitOfflinePayment(req.authUser.id, companyId, body, req.requestId);
+  }
+}
+
+@Controller('admin/projects/:projectId/budget-proposals')
+@UseGuards(SessionGuard)
+export class AdminProjectBudgetProposalsController {
+  constructor(private readonly proposals: BudgetProposalsService) {}
+
+  @Get()
+  list(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Query('status') status: string | undefined,
+    @Req() req: RequestWithId & { authUser: { id: string } },
+  ) {
+    return this.proposals.listAdminProposals(req.authUser.id, projectId, status);
+  }
+
+  @Post()
+  create(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Body() body: unknown,
+    @Req() req: RequestWithId & { authUser: { id: string } },
+  ) {
+    return this.proposals.createProposal(req.authUser.id, projectId, body, req.requestId);
+  }
+}
+
+@Controller('admin/budget-proposals')
+@UseGuards(SessionGuard)
+export class AdminBudgetProposalsController {
+  constructor(private readonly proposals: BudgetProposalsService) {}
+
+  @Post(':proposalId/mark-paid')
+  @HttpCode(200)
+  markPaid(
+    @Param('proposalId', ParseUUIDPipe) proposalId: string,
+    @Req() req: RequestWithId & { authUser: { id: string } },
+  ) {
+    return this.proposals.markProposalPaidAndInProgress(req.authUser.id, proposalId, req.requestId);
+  }
+
+  @Post(':proposalId/complete')
+  @HttpCode(200)
+  complete(
+    @Param('proposalId', ParseUUIDPipe) proposalId: string,
+    @Body() body: unknown,
+    @Req() req: RequestWithId & { authUser: { id: string } },
+  ) {
+    return this.proposals.completeProposalWithReport(req.authUser.id, proposalId, body, req.requestId);
+  }
+}
+
+@Controller('projects/:projectId/budget-proposals')
+@UseGuards(SessionGuard)
+export class ProjectBudgetProposalsController {
+  constructor(private readonly proposals: BudgetProposalsService) {}
+
+  @Get()
+  list(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Req() req: RequestWithId & { authUser: { id: string } },
+  ) {
+    return this.proposals.listCustomerProposals(req.authUser.id, projectId);
+  }
+
+  @Post(':proposalId/approve')
+  @HttpCode(200)
+  @RequireIranIp()
+  approve(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('proposalId', ParseUUIDPipe) proposalId: string,
+    @Body() body: unknown,
+    @Req() req: RequestWithId & { authUser: { id: string } },
+  ) {
+    return this.proposals.approveProposalByCustomer(req.authUser.id, projectId, proposalId, body, req.ip, req.requestId);
+  }
+
+  @Post(':proposalId/reject')
+  @HttpCode(200)
+  reject(
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('proposalId', ParseUUIDPipe) proposalId: string,
+    @Body() body: unknown,
+    @Req() req: RequestWithId & { authUser: { id: string } },
+  ) {
+    return this.proposals.rejectProposalByCustomer(req.authUser.id, projectId, proposalId, body, req.ip, req.requestId);
   }
 }

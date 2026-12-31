@@ -1,8 +1,8 @@
 export const SITES_PERMISSIONS = [
   {
     code: 'sites.read',
-    name: 'Read company sites',
-    description: 'View registered sites for this company.',
+    name: 'مشاهده سایت‌ها و دامنه‌های شرکت',
+    description: 'مشاهده فهرست سایت‌ها و دامنه‌های ثبت‌شده برای شرکت.',
     scope: 'COMPANY' as const,
     audience: 'CUSTOMER' as const,
     moduleKey: 'sites',
@@ -11,8 +11,8 @@ export const SITES_PERMISSIONS = [
   },
   {
     code: 'sites.manage',
-    name: 'Manage company sites',
-    description: 'Register and manage sites for this company.',
+    name: 'مدیریت سایت‌ها و دامنه‌های شرکت',
+    description: 'ثبت و مدیریت سایت‌ها و دامنه‌های شرکت.',
     scope: 'COMPANY' as const,
     audience: 'CUSTOMER' as const,
     moduleKey: 'sites',
@@ -21,8 +21,8 @@ export const SITES_PERMISSIONS = [
   },
   {
     code: 'project.sites.read',
-    name: 'Read project sites',
-    description: 'View sites linked to an authorized project.',
+    name: 'مشاهده سایت‌های متصل به پروژه',
+    description: 'مشاهده سایت‌ها و دامنه‌های متصل‌شده به پروژه مجاز.',
     scope: 'PROJECT' as const,
     audience: 'CUSTOMER' as const,
     moduleKey: 'sites',
@@ -31,8 +31,8 @@ export const SITES_PERMISSIONS = [
   },
   {
     code: 'project.sites.manage',
-    name: 'Link sites to project',
-    description: 'Link same-company sites to an authorized project.',
+    name: 'اتصال سایت به پروژه',
+    description: 'متصل کردن سایت‌های متعلق به شرکت به پروژه مجاز.',
     scope: 'PROJECT' as const,
     audience: 'CUSTOMER' as const,
     moduleKey: 'sites',

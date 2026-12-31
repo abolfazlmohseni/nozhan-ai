@@ -10,6 +10,6 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
   const port = configService.getOrThrow<number>('app.port');
 
-  await app.listen(port, '0.0.0.0');
+  await app.listen(port);
 }
 await bootstrap();
