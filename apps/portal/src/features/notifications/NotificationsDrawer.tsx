@@ -3,6 +3,7 @@ import { Bell, BellOff, CheckCheck, RefreshCw, X } from "lucide-react";
 import { portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { extractItems, formatDateFa } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
 import { Button, EmptyState, FeedbackBanner, LoadingInline } from "../../shared/components/UiPrimitives";
 
 interface NotificationItem {
@@ -27,7 +28,7 @@ export function NotificationsDrawer({
 }) {
     const [items, setItems] = useState<NotificationItem[]>([]);
     const [loading, setLoading] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
     const [pushSupported] = useState(
         () => typeof window !== "undefined" && "Notification" in window && "serviceWorker" in navigator
@@ -68,80 +69,77 @@ export function NotificationsDrawer({
     };
 
     const markAllRead = async () => {
-        setBusy(true);
-        try {
-            await portalApi(API.notifications.readAll, { method: "POST" });
-            setFeedback({ type: "success", text: "همهٔ اعلان‌ها خوانده شدند." });
-            await load();
-        } catch (err) {
-            setFeedback({
-                type: "error",
-                text: err instanceof Error ? err.message : "خطا در بروزرسانی اعلان‌ها",
-            });
-        } finally {
-            setBusy(false);
-        }
+        await run("mark-all", async () => {
+            try {
+                await portalApi(API.notifications.readAll, { method: "POST" });
+                setFeedback({ type: "success", text: "همهٔ اعلان‌ها خوانده شدند." });
+                await load();
+            } catch (err) {
+                setFeedback({
+                    type: "error",
+                    text: err instanceof Error ? err.message : "خطا در بروزرسانی اعلان‌ها",
+                });
+            }
+        });
     };
 
     const subscribePush = async () => {
-        setBusy(true);
         setFeedback(null);
-        try {
-            if (!pushSupported) {
-                throw new Error("مرورگر شما از اعلان وب پشتیبانی نمی‌کند.");
+        await run("push-sub", async () => {
+            try {
+                if (!pushSupported) {
+                    throw new Error("مرورگر شما از اعلان وب پشتیبانی نمی‌کند.");
+                }
+                const permission = await Notification.requestPermission();
+                if (permission !== "granted") {
+                    throw new Error("اجازهٔ نمایش اعلان توسط مرورگر داده نشد.");
+                }
+                const keyRes = await portalApi<{ publicKey?: string; key?: string }>(
+                    API.notifications.vapidKey
+                );
+                const publicKey = keyRes?.publicKey || keyRes?.key;
+                if (!publicKey) {
+                    throw new Error("کلید عمومی اعلان وب از سرور دریافت نشد.");
+                }
+                const reg = await navigator.serviceWorker.ready;
+                const sub = await reg.pushManager.subscribe({
+                    userVisibleOnly: true,
+                    applicationServerKey: publicKey,
+                });
+                await portalApi(API.notifications.subscribe, {
+                    method: "POST",
+                    body: JSON.stringify(sub.toJSON()),
+                });
+                setFeedback({ type: "success", text: "اعلان مرورگر فعال شد." });
+            } catch (err) {
+                setFeedback({
+                    type: "error",
+                    text: err instanceof Error ? err.message : "خطا در فعال‌سازی اعلان وب",
+                });
             }
-            const permission = await Notification.requestPermission();
-            if (permission !== "granted") {
-                throw new Error("اجازهٔ نمایش اعلان توسط مرورگر داده نشد.");
-            }
-            const keyRes = await portalApi<{ publicKey?: string; key?: string }>(
-                API.notifications.vapidKey
-            );
-            const publicKey = keyRes?.publicKey || keyRes?.key;
-            if (!publicKey) {
-                throw new Error("کلید عمومی اعلان وب از سرور دریافت نشد.");
-            }
-            const reg = await navigator.serviceWorker.ready;
-            const sub = await reg.pushManager.subscribe({
-                userVisibleOnly: true,
-                applicationServerKey: publicKey,
-            });
-            await portalApi(API.notifications.subscribe, {
-                method: "POST",
-                body: JSON.stringify(sub.toJSON()),
-            });
-            setFeedback({ type: "success", text: "اعلان مرورگر فعال شد." });
-        } catch (err) {
-            setFeedback({
-                type: "error",
-                text: err instanceof Error ? err.message : "خطا در فعال‌سازی اعلان وب",
-            });
-        } finally {
-            setBusy(false);
-        }
+        });
     };
 
     const unsubscribePush = async () => {
-        setBusy(true);
-        try {
-            const reg = await navigator.serviceWorker.ready;
-            const sub = await reg.pushManager.getSubscription();
-            if (sub) {
-                await portalApi(API.notifications.unsubscribe, {
-                    method: "POST",
-                    body: JSON.stringify({ endpoint: sub.endpoint }),
+        await run("push-unsub", async () => {
+            try {
+                const reg = await navigator.serviceWorker.ready;
+                const sub = await reg.pushManager.getSubscription();
+                if (sub) {
+                    await portalApi(API.notifications.unsubscribe, {
+                        method: "POST",
+                        body: JSON.stringify({ endpoint: sub.endpoint }),
+                    });
+                    await sub.unsubscribe();
+                }
+                setFeedback({ type: "info", text: "اعلان مرورگر غیرفعال شد." });
+            } catch (err) {
+                setFeedback({
+                    type: "error",
+                    text: err instanceof Error ? err.message : "خطا در لغو اشتراک اعلان",
                 });
-                await sub.unsubscribe();
             }
-            setFeedback({ type: "info", text: "اعلان مرورگر غیرفعال شد." });
-        } catch (err) {
-            setFeedback({
-                type: "error",
-                text: err instanceof Error ? err.message : "خطا در لغو اشتراک اعلان",
-            });
-        } finally {
-            setBusy(false);
-        }
+        });
     };
 
     if (!open) return null;
@@ -179,17 +177,17 @@ export function NotificationsDrawer({
                 </div>
 
                 <div className="mt-3 flex flex-wrap gap-2">
-                    <Button variant="secondary" size="sm" loading={busy} onClick={() => void markAllRead()}>
+                    <Button variant="secondary" size="sm" loading={isBusy("mark-all")} onClick={() => void markAllRead()}>
                         <CheckCheck className="h-4 w-4" />
                         خواندن همه
                     </Button>
                     {pushSupported && (
                         <>
-                            <Button variant="secondary" size="sm" loading={busy} onClick={() => void subscribePush()}>
+                            <Button variant="secondary" size="sm" loading={isBusy("push-sub")} onClick={() => void subscribePush()}>
                                 <Bell className="h-3.5 w-3.5" />
                                 فعال‌سازی پوش
                             </Button>
-                            <Button variant="ghost" size="sm" loading={busy} onClick={() => void unsubscribePush()}>
+                            <Button variant="ghost" size="sm" loading={isBusy("push-unsub")} onClick={() => void unsubscribePush()}>
                                 <BellOff className="h-3.5 w-3.5" />
                                 لغو پوش
                             </Button>

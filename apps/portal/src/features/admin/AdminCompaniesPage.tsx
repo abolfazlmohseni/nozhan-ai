@@ -1,218 +1,268 @@
 import { useState, type FormEvent } from "react";
-import { Building2, ShieldCheck, Trash2, UserPlus } from "lucide-react";
+import { Building2, CheckCircle2, PlusCircle } from "lucide-react";
+import { Link } from "react-router-dom";
 import { portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
+import { useBusy } from "../../shared/hooks/useBusy";
+import { registerSessionCompany, useKnownCompanies } from "../../shared/components/Pickers";
 import {
     Button,
+    EmptyState,
     FeedbackBanner,
     Field,
     GlassCard,
     Input,
     SectionHeader,
     Select,
-    Textarea,
 } from "../../shared/components/UiPrimitives";
 
+const INDUSTRY_OPTIONS: Array<{ value: string; label: string }> = [
+    { value: "", label: "— انتخاب حوزه فعالیت (اختیاری) —" },
+    { value: "ecommerce", label: "فروشگاهی و تجارت الکترونیک (ecommerce)" },
+    { value: "fintech", label: "مالی و فین‌تک (fintech)" },
+    { value: "saas", label: "نرم‌افزار و SaaS" },
+    { value: "healthcare", label: "پزشکی و سلامت (healthcare)" },
+    { value: "education", label: "آموزش و آکادمی (education)" },
+    { value: "real-estate", label: "املاک و ساختمان (real-estate)" },
+    { value: "food-beverage", label: "رستوران و مواد غذایی (food-beverage)" },
+    { value: "travel", label: "گردشگری و سفر (travel)" },
+    { value: "industrial", label: "صنعتی و تولیدی (industrial)" },
+    { value: "logistics", label: "لجستیک و حمل‌ونقل (logistics)" },
+    { value: "legal", label: "حقوقی (legal)" },
+    { value: "consulting", label: "مشاوره کسب‌وکار (consulting)" },
+    { value: "media", label: "رسانه و تولید محتوا (media)" },
+    { value: "automotive", label: "خودرو و قطعات (automotive)" },
+    { value: "beauty-wellness", label: "زیبایی و سلامت (beauty-wellness)" },
+    { value: "other", label: "سایر (وارد کردن شناسه انگلیسی)" },
+];
+
+const COMPANY_ERROR_MAP: Record<string, string> = {
+    INVALID_COMPANY_NAME: "نام شرکت الزامی است و نباید بیشتر از ۲۰۰ کاراکتر باشد.",
+    INVALID_PHONE: "شماره موبایل مالک باید با فرمت صحیح ایرانی (مثلاً 09123456789) وارد شود.",
+    INVALID_INDUSTRY: "حوزه فعالیت در بک‌اند فقط با حروف کوچک انگلیسی، عدد و خط تیره (مثل ecommerce) پذیرفته می‌شود.",
+    INVALID_CUSTOMER_TYPE: "نوع مشتری نامعتبر است.",
+    COMPANY_PERMISSION_CATALOG_INCOMPLETE: "کاتالوگ مجوزهای پیش‌فرض شرکت در دیتابیس بک‌اند ناقص است. لازم است seed مجوزها در بک‌اند اجرا شود.",
+};
+
 export default function AdminCompaniesPage() {
-    const [busy, setBusy] = useState(false);
+    const companies = useKnownCompanies();
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
-    const [companyName, setCompanyName] = useState("");
+    const [name, setName] = useState("");
     const [ownerPhone, setOwnerPhone] = useState("");
-    const [lastCompany, setLastCompany] = useState<unknown>(null);
+    const [customerType, setCustomerType] = useState<"INDIVIDUAL" | "ORGANIZATION">("ORGANIZATION");
+    const [industryKey, setIndustryKey] = useState("");
+    const [customIndustry, setCustomIndustry] = useState("");
+    const [lastCreated, setLastCreated] = useState<{ id: string; name: string } | null>(null);
 
-    const [kycCompanyId, setKycCompanyId] = useState("");
-    const [kycStatus, setKycStatus] = useState("APPROVED");
-    const [kycNote, setKycNote] = useState("");
-
-    const [staffCompanyId, setStaffCompanyId] = useState("");
-    const [staffId, setStaffId] = useState("");
-    const [projectId, setProjectId] = useState("");
-    const [projStaffId, setProjStaffId] = useState("");
-
-    const handleCreateCompany = async (e: FormEvent) => {
+    const handleCreate = async (e: FormEvent) => {
         e.preventDefault();
-        setBusy(true);
-        try {
-            const res = await portalApi(API.admin.companies, {
-                method: "POST",
-                body: JSON.stringify({
-                    name: companyName.trim(),
-                    ownerPhone: ownerPhone.trim() || undefined,
-                }),
-            });
-            setLastCompany(res);
-            setCompanyName("");
-            setOwnerPhone("");
-            setFeedback({ type: "success", text: "شرکت جدید ایجاد شد." });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ایجاد شرکت" });
-        } finally {
-            setBusy(false);
-        }
-    };
+        setFeedback(null);
 
-    const handleKyc = async (e: FormEvent) => {
-        e.preventDefault();
-        if (!kycCompanyId.trim()) return;
-        setBusy(true);
-        try {
-            await portalApi(API.admin.companyKyc(kycCompanyId.trim()), {
-                method: "PATCH",
-                body: JSON.stringify({ status: kycStatus, note: kycNote.trim() || undefined }),
-            });
-            setFeedback({ type: "success", text: "وضعیت KYC شرکت بروزرسانی شد." });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در تایید/رد KYC" });
-        } finally {
-            setBusy(false);
+        const cleanName = name.trim();
+        const cleanPhone = ownerPhone.trim().replace(/\s+/g, "");
+        if (!cleanName || cleanName.length > 200) {
+            setFeedback({ type: "error", text: COMPANY_ERROR_MAP.INVALID_COMPANY_NAME });
+            return;
         }
-    };
+        if (!/^09\d{9}$/.test(cleanPhone)) {
+            setFeedback({ type: "error", text: "شماره موبایل مالک را با فرمت 11 رقمی 09xxxxxxxxx وارد کنید." });
+            return;
+        }
 
-    const handleAssignCompanyStaff = async (e: FormEvent) => {
-        e.preventDefault();
-        if (!staffCompanyId.trim() || !staffId.trim()) return;
-        setBusy(true);
-        try {
-            await portalApi(API.admin.companyStaff(staffCompanyId.trim()), {
-                method: "POST",
-                body: JSON.stringify({ staffId: staffId.trim() }),
-            });
-            setFeedback({ type: "success", text: "پرسنل به شرکت اختصاص داده شد." });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در اختصاص پرسنل" });
-        } finally {
-            setBusy(false);
+        const resolvedIndustry =
+            industryKey === "other" ? customIndustry.trim().toLowerCase() : industryKey;
+        if (resolvedIndustry && !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(resolvedIndustry)) {
+            setFeedback({ type: "error", text: COMPANY_ERROR_MAP.INVALID_INDUSTRY });
+            return;
         }
-    };
 
-    const handleRemoveCompanyStaff = async () => {
-        if (!staffCompanyId.trim() || !staffId.trim()) return;
-        setBusy(true);
-        try {
-            await portalApi(
-                API.admin.removeCompanyStaff(staffCompanyId.trim(), staffId.trim()),
-                { method: "DELETE" }
-            );
-            setFeedback({ type: "info", text: "پرسنل از شرکت حذف شد." });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در حذف پرسنل" });
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    const handleAssignProjectStaff = async (e: FormEvent) => {
-        e.preventDefault();
-        if (!projectId.trim() || !projStaffId.trim()) return;
-        setBusy(true);
-        try {
-            await portalApi(API.admin.projectStaff(projectId.trim()), {
-                method: "POST",
-                body: JSON.stringify({ staffId: projStaffId.trim() }),
-            });
-            setFeedback({ type: "success", text: "پرسنل به پروژه اختصاص داده شد." });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در اختصاص پرسنل به پروژه" });
-        } finally {
-            setBusy(false);
-        }
+        await run("create-company", async () => {
+            try {
+                const payload: Record<string, unknown> = {
+                    name: cleanName,
+                    ownerPhone: cleanPhone,
+                    customerType,
+                };
+                if (resolvedIndustry) payload.industry = resolvedIndustry;
+                const res = await portalApi<Record<string, unknown>>(API.admin.companies, {
+                    method: "POST",
+                    body: JSON.stringify(payload),
+                });
+                const comp = (res.company as Record<string, unknown> | undefined) ?? res;
+                const id = String(comp.id ?? "");
+                const createdName = String(comp.name ?? cleanName);
+                if (id) {
+                    registerSessionCompany({
+                        id,
+                        label: createdName,
+                        sublabel: customerType === "ORGANIZATION" ? "حقوقی" : "حقیقی",
+                    });
+                    setLastCreated({ id, name: createdName });
+                }
+                setName("");
+                setOwnerPhone("");
+                setIndustryKey("");
+                setCustomIndustry("");
+                setFeedback({
+                    type: "success",
+                    text: `شرکت «${createdName}» با موفقیت ایجاد شد و به فهرست انتخابگرهای پنل اضافه گردید.`,
+                });
+            } catch (err) {
+                const raw = err instanceof Error ? err.message : "";
+                setFeedback({
+                    type: "error",
+                    text: COMPANY_ERROR_MAP[raw] ?? (raw || "خطا در ایجاد شرکت"),
+                });
+            }
+        });
     };
 
     return (
-        <div>
+        <div className="space-y-6">
             <SectionHeader
-                title="شرکت‌ها، احراز هویت (KYC) و اختصاص پرسنل"
-                subtitle="ایجاد شرکت، بررسی KYC و تخصیص پرسنل به شرکت‌ها و پروژه‌ها"
+                title="مدیریت شرکت‌ها"
+                subtitle="ایجاد حساب شرکت یا مشتری جدید و دسترسی سریع به بخش‌های احراز هویت و تخصیص پرسنل."
+                actions={
+                    <div className="flex flex-wrap gap-2">
+                        <Link to="/admin/companies/kyc">
+                            <Button variant="secondary" size="sm">بررسی KYC</Button>
+                        </Link>
+                        <Link to="/admin/companies/staff">
+                            <Button variant="secondary" size="sm">تخصیص پرسنل</Button>
+                        </Link>
+                        <Link to="/admin/projects">
+                            <Button variant="secondary" size="sm">صفحه پروژه‌ها</Button>
+                        </Link>
+                    </div>
+                }
             />
+
             {feedback && (
                 <FeedbackBanner type={feedback.type} message={feedback.text} onDismiss={() => setFeedback(null)} />
             )}
 
-            <FeedbackBanner
-                type="info"
-                message="نکته مهم بک‌اند: در نسخه فعلی API، اندپوینت لیست شرکت‌ها (GET /admin/companies) و لیست سراسری پروژه‌ها (GET /admin/projects) موجود نیست و عملیات بر اساس شناسه (ID) انجام می‌شود."
-            />
-
-            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <GlassCard>
-                    <h2 className="mb-3 flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
-                        <Building2 className="h-4 w-4 text-[#08738C] dark:text-cyan-400" />
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-5">
+                <GlassCard className="xl:col-span-2">
+                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
+                        <PlusCircle className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
                         ایجاد شرکت جدید
                     </h2>
-                    <form onSubmit={handleCreateCompany} className="space-y-3">
-                        <Field label="نام شرکت">
-                            <Input value={companyName} onChange={(e) => setCompanyName(e.target.value)} required />
+                    <form onSubmit={handleCreate} className="space-y-4">
+                        <Field label="نام شرکت یا کسب‌وکار *">
+                            <Input
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                placeholder="مثلاً: فناوری هوشمند نوژان"
+                                required
+                            />
                         </Field>
-                        <Field label="شماره موبایل مالک (اختیاری)">
-                            <Input value={ownerPhone} onChange={(e) => setOwnerPhone(e.target.value)} dir="ltr" placeholder="0912..." />
+                        <Field label="شماره موبایل مالک شرکت *" hint="فرمت: 09xxxxxxxxx">
+                            <Input
+                                value={ownerPhone}
+                                onChange={(e) => setOwnerPhone(e.target.value)}
+                                placeholder="09123456789"
+                                dir="ltr"
+                                required
+                            />
                         </Field>
-                        <Button type="submit" loading={busy}>ایجاد شرکت</Button>
+                        <Field label="نوع مشتری">
+                            <Select
+                                value={customerType}
+                                onChange={(e) => setCustomerType(e.target.value as "INDIVIDUAL" | "ORGANIZATION")}
+                            >
+                                <option value="ORGANIZATION">حقوقی (سازمان / شرکت)</option>
+                                <option value="INDIVIDUAL">حقیقی (شخص)</option>
+                            </Select>
+                        </Field>
+                        <Field
+                            label="حوزه فعالیت (اختیاری)"
+                            hint="بک‌اند شناسه انگلیسی استاندارد دریافت می‌کند؛ از لیست انتخاب کنید."
+                        >
+                            <Select
+                                value={industryKey}
+                                onChange={(e) => setIndustryKey(e.target.value)}
+                            >
+                                {INDUSTRY_OPTIONS.map((opt) => (
+                                    <option key={opt.value || "none"} value={opt.value}>
+                                        {opt.label}
+                                    </option>
+                                ))}
+                            </Select>
+                        </Field>
+                        {industryKey === "other" && (
+                            <Field
+                                label="شناسه انگلیسی حوزه فعالیت"
+                                hint="فقط حروف کوچک انگلیسی، عدد و خط تیره (مثال: pet-shop)"
+                            >
+                                <Input
+                                    value={customIndustry}
+                                    onChange={(e) => setCustomIndustry(e.target.value)}
+                                    placeholder="custom-industry"
+                                    dir="ltr"
+                                    required
+                                />
+                            </Field>
+                        )}
+                        <Button type="submit" loading={isBusy("create-company")} className="w-full">
+                            <PlusCircle className="h-4 w-4" />
+                            ثبت شرکت جدید
+                        </Button>
                     </form>
-                    {Boolean(lastCompany) && (
-                        <pre className="mt-4 max-h-48 overflow-auto rounded-2xl bg-slate-950/5 p-3 text-xs dark:bg-black/30" dir="ltr">
-                            {JSON.stringify(lastCompany, null, 2)}
-                        </pre>
+
+                    {lastCreated && (
+                        <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] p-3 text-xs text-emerald-800 dark:text-emerald-300">
+                            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                            <div className="min-w-0">
+                                <p className="font-bold">آخرین شرکت ثبت‌شده: {lastCreated.name}</p>
+                                <p className="mt-0.5 truncate font-mono opacity-80" dir="ltr">{lastCreated.id}</p>
+                            </div>
+                        </div>
                     )}
                 </GlassCard>
 
-                <GlassCard>
-                    <h2 className="mb-3 flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
-                        <ShieldCheck className="h-4 w-4 text-[#08738C] dark:text-cyan-400" />
-                        بررسی و تایید/رد KYC
+                <GlassCard className="xl:col-span-3">
+                    <h2 className="mb-4 flex items-center gap-2 text-base font-black text-zinc-900 dark:text-white">
+                        <Building2 className="h-5 w-5 text-zinc-700 dark:text-zinc-200" />
+                        شرکت‌های در دسترس این نشست ({companies.length})
                     </h2>
-                    <form onSubmit={handleKyc} className="space-y-3">
-                        <Field label="شناسه شرکت (Company ID)">
-                            <Input value={kycCompanyId} onChange={(e) => setKycCompanyId(e.target.value)} dir="ltr" required />
-                        </Field>
-                        <Field label="وضعیت">
-                            <Select value={kycStatus} onChange={(e) => setKycStatus(e.target.value)}>
-                                <option value="APPROVED">تایید (APPROVED)</option>
-                                <option value="REJECTED">رد (REJECTED)</option>
-                            </Select>
-                        </Field>
-                        <Field label="توضیح">
-                            <Textarea value={kycNote} onChange={(e) => setKycNote(e.target.value)} />
-                        </Field>
-                        <Button type="submit" loading={busy}>ثبت وضعیت KYC</Button>
-                    </form>
-                </GlassCard>
-
-                <GlassCard>
-                    <h2 className="mb-3 flex items-center gap-2 text-base font-black text-slate-900 dark:text-white">
-                        <UserPlus className="h-4 w-4 text-[#08738C] dark:text-cyan-400" />
-                        تخصیص پرسنل به شرکت
-                    </h2>
-                    <form onSubmit={handleAssignCompanyStaff} className="space-y-3">
-                        <Field label="شناسه شرکت">
-                            <Input value={staffCompanyId} onChange={(e) => setStaffCompanyId(e.target.value)} dir="ltr" required />
-                        </Field>
-                        <Field label="شناسه پرسنل (Staff ID)">
-                            <Input value={staffId} onChange={(e) => setStaffId(e.target.value)} dir="ltr" required />
-                        </Field>
-                        <div className="flex gap-2">
-                            <Button type="submit" loading={busy}>اختصاص پرسنل</Button>
-                            <Button type="button" variant="danger" loading={busy} onClick={() => void handleRemoveCompanyStaff()}>
-                                <Trash2 className="h-4 w-4" />
-                                حذف از شرکت
-                            </Button>
+                    <p className="mb-4 text-xs leading-6 text-zinc-500 dark:text-zinc-400">
+                        بک‌اند در حال حاضر endpoint فهرست سراسری شرکت‌ها (GET /admin/companies) را ندارد؛ بنابراین شرکت‌هایی که حساب شما به آن‌ها دسترسی دارد و شرکت‌هایی که در این نشست می‌سازید در اینجا و در تمام انتخابگرهای پنل با نام نمایش داده می‌شوند.
+                    </p>
+                    {companies.length === 0 ? (
+                        <EmptyState
+                            title="هنوز شرکتی در این نشست ثبت نشده است"
+                            description="از فرم کناری یک شرکت جدید ایجاد کنید تا بلافاصله در این فهرست و همه انتخابگرها ظاهر شود."
+                        />
+                    ) : (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                            {companies.map((c) => (
+                                <div
+                                    key={c.id}
+                                    className="flex flex-col justify-between gap-3 rounded-2xl border border-[var(--border-card)] bg-zinc-50/80 p-4 dark:bg-white/[0.025]"
+                                >
+                                    <div>
+                                        <p className="text-sm font-black text-zinc-900 dark:text-white">{c.label}</p>
+                                        {c.sublabel && (
+                                            <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{c.sublabel}</p>
+                                        )}
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        <Link to={`/admin/projects?companyId=${encodeURIComponent(c.id)}`}>
+                                            <Button variant="secondary" size="sm">پروژه‌ها</Button>
+                                        </Link>
+                                        <Link to={`/admin/companies/kyc?companyId=${encodeURIComponent(c.id)}`}>
+                                            <Button variant="secondary" size="sm">KYC</Button>
+                                        </Link>
+                                        <Link to={`/admin/companies/staff?companyId=${encodeURIComponent(c.id)}`}>
+                                            <Button variant="secondary" size="sm">پرسنل</Button>
+                                        </Link>
+                                    </div>
+                                </div>
+                            ))}
                         </div>
-                    </form>
-                </GlassCard>
-
-                <GlassCard>
-                    <h2 className="mb-3 text-base font-black text-slate-900 dark:text-white">
-                        تخصیص پرسنل به پروژه
-                    </h2>
-                    <form onSubmit={handleAssignProjectStaff} className="space-y-3">
-                        <Field label="شناسه پروژه (Project ID)">
-                            <Input value={projectId} onChange={(e) => setProjectId(e.target.value)} dir="ltr" required />
-                        </Field>
-                        <Field label="شناسه پرسنل (Staff ID)">
-                            <Input value={projStaffId} onChange={(e) => setProjStaffId(e.target.value)} dir="ltr" required />
-                        </Field>
-                        <Button type="submit" loading={busy}>اختصاص به پروژه</Button>
-                    </form>
+                    )}
                 </GlassCard>
             </div>
         </div>

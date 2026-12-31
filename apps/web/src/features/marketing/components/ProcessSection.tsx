@@ -102,8 +102,11 @@ export function ProcessSection({ steps }: { steps?: ProcessStepItem[] }) {
             </div>
 
             <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-5">
-                {items.map((step) => (
-                    <ProcessStepCard key={step.id} step={step} />
+                {items.map((step, index) => (
+                    <ProcessStepCard
+                        key={step.id || `process-${step.stepNumber || index}-${index}`}
+                        step={step}
+                    />
                 ))}
             </div>
         </section>

@@ -4,6 +4,7 @@ import { downloadBlob, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { useAuth } from "../../shared/auth/authContext";
 import { extractItems, formatDateFa } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
 import {
     Button,
     EmptyState,
@@ -36,7 +37,7 @@ export default function ClientContractsPage() {
     const [challengeId, setChallengeId] = useState("");
     const [milestoneCode, setMilestoneCode] = useState("DEPOSIT");
     const [loading, setLoading] = useState(false);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
     const load = useCallback(async () => {
@@ -61,114 +62,107 @@ export default function ClientContractsPage() {
     const handleLookup = async (e: FormEvent) => {
         e.preventDefault();
         if (!lookupId.trim()) return;
-        setBusy(true);
-        try {
-            const detail = await portalApi<ContractRow>(API.contracts.detail(lookupId.trim()));
-            setSelected(detail);
-            setFeedback({ type: "success", text: "اطلاعات قرارداد بارگذاری شد." });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "قرارداد یافت نشد" });
-        } finally {
-            setBusy(false);
-        }
+        await run("lookup", async () => {
+            try {
+                const detail = await portalApi<ContractRow>(API.contracts.detail(lookupId.trim()));
+                setSelected(detail);
+                setFeedback({ type: "success", text: "اطلاعات قرارداد بارگذاری شد." });
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "قرارداد یافت نشد" });
+            }
+        });
     };
 
     const handleUpdateParams = async () => {
         if (!selected?.id) return;
-        setBusy(true);
-        try {
-            const parsed = JSON.parse(paramsJson) as Record<string, unknown>;
-            await portalApi(API.contracts.parameters(selected.id), {
-                method: "PATCH",
-                body: JSON.stringify({ parameters: parsed }),
-            });
-            setFeedback({ type: "success", text: "پارامترهای قرارداد ذخیره شد." });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در JSON یا ذخیره پارامتر" });
-        } finally {
-            setBusy(false);
-        }
+        await run("params", async () => {
+            try {
+                const parsed = JSON.parse(paramsJson) as Record<string, unknown>;
+                await portalApi(API.contracts.parameters(selected.id), {
+                    method: "PATCH",
+                    body: JSON.stringify({ parameters: parsed }),
+                });
+                setFeedback({ type: "success", text: "پارامترهای قرارداد ذخیره شد." });
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در JSON یا ذخیره پارامتر" });
+            }
+        });
     };
 
     const handleDownloadPdf = async () => {
         if (!selected?.id) return;
-        setBusy(true);
-        try {
-            await downloadBlob(API.contracts.pdf(selected.id), `contract-${selected.id}.pdf`);
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در دانلود PDF" });
-        } finally {
-            setBusy(false);
-        }
+        await run("pdf", async () => {
+            try {
+                await downloadBlob(API.contracts.pdf(selected.id), `contract-${selected.id}.pdf`);
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در دانلود PDF" });
+            }
+        });
     };
 
     const handleDirectSign = async () => {
         if (!selected?.id) return;
-        setBusy(true);
-        try {
-            await portalApi(API.contracts.sign(selected.id), { method: "POST" });
-            setFeedback({ type: "success", text: "قرارداد با موفقیت امضا شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "امضای مستقیم نیازمند تایید OTP یا آی‌پی ایران است" });
-        } finally {
-            setBusy(false);
-        }
+        await run("directSign", async () => {
+            try {
+                await portalApi(API.contracts.sign(selected.id), { method: "POST" });
+                setFeedback({ type: "success", text: "قرارداد با موفقیت امضا شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "امضای مستقیم نیازمند تایید OTP یا آی‌پی ایران است" });
+            }
+        });
     };
 
     const handleRequestChallenge = async () => {
         if (!selected?.id) return;
-        setBusy(true);
-        try {
-            const res = await portalApi<{ challengeId?: string }>(
-                API.contracts.signChallenge(selected.id),
-                { method: "POST" }
-            );
-            setChallengeId(res?.challengeId || "");
-            setFeedback({ type: "info", text: "کد تایید امضای دیجیتال پیامک شد." });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ارسال کد امضا" });
-        } finally {
-            setBusy(false);
-        }
+        await run("challenge", async () => {
+            try {
+                const res = await portalApi<{ challengeId?: string }>(
+                    API.contracts.signChallenge(selected.id),
+                    { method: "POST" }
+                );
+                setChallengeId(res?.challengeId || "");
+                setFeedback({ type: "info", text: "کد تایید امضای دیجیتال پیامک شد." });
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ارسال کد امضا" });
+            }
+        });
     };
 
     const handleConfirmSign = async (e: FormEvent) => {
         e.preventDefault();
         if (!selected?.id || !otpCode.trim()) return;
-        setBusy(true);
-        try {
-            await portalApi(API.contracts.signConfirm(selected.id), {
-                method: "POST",
-                body: JSON.stringify({ challengeId: challengeId || undefined, code: otpCode.trim() }),
-            });
-            setOtpCode("");
-            setFeedback({ type: "success", text: "امضای دومرحله‌ای قرارداد با موفقیت انجام شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "کد تایید نامعتبر است" });
-        } finally {
-            setBusy(false);
-        }
+        await run("confirmSign", async () => {
+            try {
+                await portalApi(API.contracts.signConfirm(selected.id), {
+                    method: "POST",
+                    body: JSON.stringify({ challengeId: challengeId || undefined, code: otpCode.trim() }),
+                });
+                setOtpCode("");
+                setFeedback({ type: "success", text: "امضای دومرحله‌ای قرارداد با موفقیت انجام شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "کد تایید نامعتبر است" });
+            }
+        });
     };
 
     const handleRequestMilestonePayment = async () => {
         if (!selected?.id || !milestoneCode.trim()) return;
-        setBusy(true);
-        try {
-            const res = await portalApi<Record<string, unknown>>(
-                API.contracts.requestPayment(selected.id, milestoneCode.trim()),
-                { method: "POST" }
-            );
-            setFeedback({
-                type: "success",
-                text: `درخواست پرداخت مرحله ${milestoneCode} ثبت شد.${res?.invoiceId ? ` (فاکتور: ${String(res.invoiceId)})` : ""}`,
-            });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت درخواست پرداخت" });
-        } finally {
-            setBusy(false);
-        }
+        await run("milestone", async () => {
+            try {
+                const res = await portalApi<Record<string, unknown>>(
+                    API.contracts.requestPayment(selected.id, milestoneCode.trim()),
+                    { method: "POST" }
+                );
+                setFeedback({
+                    type: "success",
+                    text: `درخواست پرداخت مرحله ${milestoneCode} ثبت شد.${res?.invoiceId ? ` (فاکتور: ${String(res.invoiceId)})` : ""}`,
+                });
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت درخواست پرداخت" });
+            }
+        });
     };
 
     return (
@@ -198,7 +192,7 @@ export default function ClientContractsPage() {
                             />
                         </Field>
                     </div>
-                    <Button type="submit" variant="secondary" loading={busy}>
+                    <Button type="submit" variant="secondary" loading={isBusy("lookup")}>
                         بارگذاری قرارداد
                     </Button>
                 </form>
@@ -254,7 +248,7 @@ export default function ClientContractsPage() {
                                     </div>
                                     <div className="flex flex-wrap gap-2">
                                         <StatusBadge status={selected.status} />
-                                        <Button size="sm" variant="secondary" loading={busy} onClick={() => void handleDownloadPdf()}>
+                                        <Button size="sm" variant="secondary" loading={isBusy("pdf")} onClick={() => void handleDownloadPdf()}>
                                             <Download className="h-4 w-4" />
                                             دریافت PDF
                                         </Button>
@@ -271,10 +265,10 @@ export default function ClientContractsPage() {
                                             برای امنیت حقوقی، امضای قرارداد نیاز به کد یک‌بارمصرف و آی‌پی ایران دارد.
                                         </p>
                                         <div className="flex flex-wrap gap-2">
-                                            <Button size="sm" variant="secondary" loading={busy} onClick={() => void handleRequestChallenge()}>
+                                            <Button size="sm" variant="secondary" loading={isBusy("challenge")} onClick={() => void handleRequestChallenge()}>
                                                 ارسال کد پیامکی
                                             </Button>
-                                            <Button size="sm" variant="ghost" loading={busy} onClick={() => void handleDirectSign()}>
+                                            <Button size="sm" variant="ghost" loading={isBusy("directSign")} onClick={() => void handleDirectSign()}>
                                                 امضای مستقیم
                                             </Button>
                                         </div>
@@ -285,7 +279,7 @@ export default function ClientContractsPage() {
                                                 placeholder="کد تایید پیامک"
                                                 dir="ltr"
                                             />
-                                            <Button type="submit" size="sm" loading={busy}>
+                                            <Button type="submit" size="sm" loading={isBusy("confirmSign")}>
                                                 <FileSignature className="h-4 w-4" />
                                                 تایید امضا
                                             </Button>
@@ -303,7 +297,7 @@ export default function ClientContractsPage() {
                                                 dir="ltr"
                                             />
                                         </Field>
-                                        <Button className="mt-3" size="sm" loading={busy} onClick={() => void handleRequestMilestonePayment()}>
+                                        <Button className="mt-3" size="sm" loading={isBusy("milestone")} onClick={() => void handleRequestMilestonePayment()}>
                                             صدور درخواست پرداخت
                                         </Button>
                                     </div>
@@ -319,7 +313,7 @@ export default function ClientContractsPage() {
                                         dir="ltr"
                                         className="font-mono text-xs"
                                     />
-                                    <Button className="mt-3" size="sm" variant="secondary" loading={busy} onClick={() => void handleUpdateParams()}>
+                                    <Button className="mt-3" size="sm" variant="secondary" loading={isBusy("params")} onClick={() => void handleUpdateParams()}>
                                         ذخیره پارامترها
                                     </Button>
                                 </div>

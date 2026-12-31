@@ -187,6 +187,14 @@ export function SiteFooter() {
                             <span>{footer.contact.location}</span>
                         </li>
                     </ul>
+                    <div className="mt-5">
+                        <Link
+                            href="/login"
+                            className="inline-flex items-center justify-center rounded-xl border border-slate-200/90 bg-white/80 px-4 py-2 text-xs font-bold text-slate-800 shadow-2xs transition hover:border-[#08738C]/50 hover:text-[#08738C] dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:border-cyan-400/40 dark:hover:text-cyan-300"
+                        >
+                            ورود به پنل کاربری
+                        </Link>
+                    </div>
                 </div>
             </div>
 

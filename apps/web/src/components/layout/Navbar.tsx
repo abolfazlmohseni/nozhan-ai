@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { NAV_ITEMS, PRIMARY_CTA } from "@/constants/navigation";
+import { LOGIN_CTA, NAV_ITEMS, PRIMARY_CTA } from "@/constants/navigation";
 import { MobileNavSheet } from "./MobileNavSheet";
 
 export function Navbar() {
@@ -37,7 +37,11 @@ export function Navbar() {
             className="hidden items-center gap-7 md:flex lg:gap-8"
           >
             {NAV_ITEMS.map((item) => {
-              const isActive = item.href === "/" && pathname === "/";
+              const isActive =
+                item.href === "/"
+                  ? pathname === "/"
+                  : !item.href.includes("#") &&
+                    (pathname === item.href || pathname.startsWith(`${item.href}/`));
               return (
                 <Link
                   key={item.label}
@@ -55,8 +59,14 @@ export function Navbar() {
             })}
           </nav>
 
-          {/* دکمه اقدام دسکتاپ */}
-          <div className="hidden items-center md:flex">
+          {/* دکمه‌های اقدام دسکتاپ */}
+          <div className="hidden items-center gap-2.5 md:flex">
+            <Link
+              href={LOGIN_CTA.href}
+              className="rounded-xl border border-slate-200/90 bg-white/80 px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:border-slate-300 hover:bg-white hover:text-slate-950 dark:border-white/15 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10 dark:hover:text-white lg:text-sm"
+            >
+              {LOGIN_CTA.label}
+            </Link>
             <Link
               href={PRIMARY_CTA.href}
               className="rounded-xl bg-gradient-to-l from-violet-400/90 via-indigo-300 to-cyan-300 px-5 py-2.5 text-xs font-bold text-slate-900 shadow-[0_8px_22px_rgba(34,211,238,0.32)] transition hover:brightness-105 active:scale-[0.98] dark:from-violet-500 dark:via-indigo-400 dark:to-cyan-400 dark:text-slate-950 lg:text-sm"

@@ -221,10 +221,10 @@ export function PortfolioSection({
 
             <div className="mt-10 flex justify-center">
                 <Link
-                    href="/portfolio"
+                    href="/services#plans"
                     className="inline-flex items-center justify-center rounded-xl border border-slate-200/90 bg-white/90 px-6 py-2.5 text-xs font-bold text-slate-800 shadow-2xs backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#08738C]/40 hover:text-[#08738C] dark:border-white/12 dark:bg-[#11172f]/90 dark:text-slate-200 dark:hover:border-cyan-400/40 dark:hover:text-cyan-300"
                 >
-                    مشاهدهٔ همه نمونه‌کارها
+                    مشاهدهٔ خدمات و پلن‌ها
                 </Link>
             </div>
         </section>

@@ -1,8 +1,8 @@
 export const FORMS_PERMISSIONS = [
   {
     code: 'forms.manage',
-    name: 'Manage dynamic form definitions and reviews',
-    description: 'Create, publish dynamic onboarding forms and review project submissions.',
+    name: 'مدیریت فرم‌ساز و بررسی فرم‌های ارسالی',
+    description: 'ساخت و انتشار فرم‌های اطلاعات تکمیلی پروژه و بررسی پاسخ‌های ارسالی مشتریان.',
     scope: 'SYSTEM' as const,
     audience: 'ADMIN' as const,
     moduleKey: 'forms',
@@ -11,8 +11,8 @@ export const FORMS_PERMISSIONS = [
   },
   {
     code: 'company.forms.read',
-    name: 'Read company project forms',
-    description: 'View onboarding forms and submissions across company projects.',
+    name: 'مشاهده فرم‌های پروژه‌های شرکت',
+    description: 'مشاهده فرم‌های اطلاعات تکمیلی و پاسخ‌های ثبت‌شده در پروژه‌های شرکت.',
     scope: 'COMPANY' as const,
     audience: 'CUSTOMER' as const,
     moduleKey: 'forms',
@@ -21,8 +21,8 @@ export const FORMS_PERMISSIONS = [
   },
   {
     code: 'company.forms.submit',
-    name: 'Submit company project forms',
-    description: 'Save drafts and submit onboarding forms across company projects.',
+    name: 'تکمیل و ارسال فرم‌های پروژه‌های شرکت',
+    description: 'ذخیره پیش‌نویس و ارسال نهایی فرم‌های اطلاعات تکمیلی در پروژه‌های شرکت.',
     scope: 'COMPANY' as const,
     audience: 'CUSTOMER' as const,
     moduleKey: 'forms',
@@ -31,8 +31,8 @@ export const FORMS_PERMISSIONS = [
   },
   {
     code: 'project.forms.read',
-    name: 'Read project onboarding forms',
-    description: 'View onboarding forms and submissions for an authorized project.',
+    name: 'مشاهده فرم‌های پروژه',
+    description: 'مشاهده فرم‌های اطلاعات تکمیلی و پاسخ‌های ثبت‌شده برای پروژه مجاز.',
     scope: 'PROJECT' as const,
     audience: 'CUSTOMER' as const,
     moduleKey: 'forms',
@@ -41,8 +41,8 @@ export const FORMS_PERMISSIONS = [
   },
   {
     code: 'project.forms.submit',
-    name: 'Submit project onboarding forms',
-    description: 'Save drafts and submit onboarding forms for an authorized project.',
+    name: 'تکمیل و ارسال فرم‌های پروژه',
+    description: 'ذخیره پیش‌نویس و ارسال نهایی فرم‌های اطلاعات تکمیلی برای پروژه مجاز.',
     scope: 'PROJECT' as const,
     audience: 'CUSTOMER' as const,
     moduleKey: 'forms',

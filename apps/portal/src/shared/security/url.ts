@@ -71,7 +71,7 @@ export function formatBytes(bytes: number | null | undefined): string {
     return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-export function extractItems<T>(payload: unknown, keys = ["items", "data", "results"]): T[] {
+export function extractItems<T = Record<string, unknown>>(payload: unknown, keys = ["items", "data", "results"]): T[] {
     if (Array.isArray(payload)) return payload as T[];
     if (payload && typeof payload === "object") {
         const obj = payload as Record<string, unknown>;

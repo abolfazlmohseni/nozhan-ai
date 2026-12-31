@@ -2,9 +2,9 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { ArrowUpLeft, Sparkles, X } from "lucide-react";
+import { ArrowUpLeft, LogIn, Sparkles, X } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { NAV_ITEMS, PRIMARY_CTA } from "@/constants/navigation";
+import { LOGIN_CTA, NAV_ITEMS, PRIMARY_CTA } from "@/constants/navigation";
 
 interface MobileNavSheetProps {
     open: boolean;
@@ -88,7 +88,12 @@ export function MobileNavSheet({ open, pathname, onClose }: MobileNavSheetProps)
                 {/* لیست صفحات */}
                 <nav aria-label="صفحات موبایل" className="space-y-1.5">
                     {NAV_ITEMS.map((item) => {
-                        const isActive = item.href === "/" && pathname === "/";
+                        const isActive =
+                            item.href === "/"
+                                ? pathname === "/"
+                                : !item.href.includes("#") &&
+                                  (pathname === item.href ||
+                                      pathname.startsWith(`${item.href}/`));
                         return (
                             <Link
                                 key={item.label}
@@ -108,8 +113,8 @@ export function MobileNavSheet({ open, pathname, onClose }: MobileNavSheetProps)
                     })}
                 </nav>
 
-                {/* دکمه شروع پروژه */}
-                <div className="mt-5 pt-2">
+                {/* دکمه‌های شروع پروژه و ورود به پنل */}
+                <div className="mt-5 space-y-2.5 pt-2">
                     <Link
                         href={PRIMARY_CTA.href}
                         onClick={onClose}
@@ -117,6 +122,14 @@ export function MobileNavSheet({ open, pathname, onClose }: MobileNavSheetProps)
                     >
                         <Sparkles className="h-4 w-4" />
                         <span>{PRIMARY_CTA.label}</span>
+                    </Link>
+                    <Link
+                        href={LOGIN_CTA.href}
+                        onClick={onClose}
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-slate-200/90 bg-white/80 px-5 py-3 text-sm font-bold text-slate-800 transition hover:bg-white dark:border-white/15 dark:bg-white/10 dark:text-white dark:hover:bg-white/15"
+                    >
+                        <LogIn className="h-4 w-4" />
+                        <span>{LOGIN_CTA.label}</span>
                     </Link>
                 </div>
             </div>

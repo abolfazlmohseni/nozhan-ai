@@ -3,6 +3,7 @@ import { Play, RefreshCw, Send } from "lucide-react";
 import { portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { extractItems, formatDateFa } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
 import {
     Button,
     EmptyState,
@@ -31,7 +32,7 @@ interface StaffTask {
 export default function StaffQueuePage() {
     const [tasks, setTasks] = useState<StaffTask[]>([]);
     const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
     const [submitTaskId, setSubmitTaskId] = useState<string | null>(null);
     const [reportNote, setReportNote] = useState("");
@@ -53,35 +54,33 @@ export default function StaffQueuePage() {
     }, [load]);
 
     const handleStart = async (tid: string) => {
-        setBusy(true);
-        try {
-            await portalApi(API.staff.startTask(tid), { method: "POST" });
-            setFeedback({ type: "success", text: "اجرای تسک آغاز شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "امکان شروع این تسک وجود ندارد" });
-        } finally {
-            setBusy(false);
-        }
+        await run(`start-${tid}`, async () => {
+            try {
+                await portalApi(API.staff.startTask(tid), { method: "POST" });
+                setFeedback({ type: "success", text: "اجرای تسک آغاز شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "امکان شروع این تسک وجود ندارد" });
+            }
+        });
     };
 
     const handleSubmit = async () => {
         if (!submitTaskId) return;
-        setBusy(true);
-        try {
-            await portalApi(API.staff.submitTask(submitTaskId), {
-                method: "POST",
-                body: JSON.stringify({ note: reportNote.trim() || undefined }),
-            });
-            setSubmitTaskId(null);
-            setReportNote("");
-            setFeedback({ type: "success", text: "گزارش انجام کار ارسال و تسک تحویل داده شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در تحویل تسک" });
-        } finally {
-            setBusy(false);
-        }
+        await run(`submit-${submitTaskId}`, async () => {
+            try {
+                await portalApi(API.staff.submitTask(submitTaskId), {
+                    method: "POST",
+                    body: JSON.stringify({ note: reportNote.trim() || undefined }),
+                });
+                setSubmitTaskId(null);
+                setReportNote("");
+                setFeedback({ type: "success", text: "گزارش انجام کار ارسال و تسک تحویل داده شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در تحویل تسک" });
+            }
+        });
     };
 
     return (
@@ -134,7 +133,8 @@ export default function StaffQueuePage() {
                                 <Button
                                     size="sm"
                                     variant="secondary"
-                                    disabled={t.locked || busy}
+                                    disabled={t.locked}
+                                    loading={isBusy(`start-${t.id}`)}
                                     onClick={() => void handleStart(t.id)}
                                 >
                                     <Play className="h-3.5 w-3.5" />
@@ -142,7 +142,7 @@ export default function StaffQueuePage() {
                                 </Button>
                                 <Button
                                     size="sm"
-                                    disabled={t.locked || busy}
+                                    disabled={t.locked}
                                     onClick={() => setSubmitTaskId(t.id)}
                                 >
                                     <Send className="h-3.5 w-3.5" />
@@ -165,7 +165,7 @@ export default function StaffQueuePage() {
                     </Field>
                     <div className="flex justify-end gap-2">
                         <Button variant="secondary" onClick={() => setSubmitTaskId(null)}>انصراف</Button>
-                        <Button loading={busy} onClick={() => void handleSubmit()}>ارسال نهایی</Button>
+                        <Button loading={Boolean(submitTaskId && isBusy(`submit-${submitTaskId}`))} onClick={() => void handleSubmit()}>ارسال نهایی</Button>
                     </div>
                 </div>
             </Modal>

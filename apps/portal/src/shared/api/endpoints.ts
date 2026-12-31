@@ -38,6 +38,17 @@ export const API = {
         articles: "/public/articles",
         media: (assetId: string) => `/public/media/${assetId}`,
         taxPreview: "/public/contracts/tax-preview",
+        commentSettings: (targetType: string) =>
+            `/public/comments/settings/${encodeURIComponent(targetType)}`,
+        comments: (targetType: string, targetId: string) =>
+            `/public/comments/${encodeURIComponent(targetType)}/${encodeURIComponent(targetId)}`,
+        createComment: "/public/comments",
+        reactComment: (commentId: string) => `/public/comments/${commentId}/react`,
+        reportComment: (commentId: string) => `/public/comments/${commentId}/report`,
+    },
+    comments: {
+        update: (commentId: string) => `/comments/${commentId}`,
+        remove: (commentId: string) => `/comments/${commentId}`,
     },
     companies: {
         members: (cid: string) => `/companies/${cid}/members`,
@@ -70,6 +81,11 @@ export const API = {
         siteLinks: (pid: string) => `/projects/${pid}/site-links`,
         contracts: (pid: string) => `/projects/${pid}/contracts`,
         installments: (pid: string) => `/projects/${pid}/billing/installments`,
+        budgetProposals: (pid: string) => `/projects/${pid}/budget-proposals`,
+        approveBudgetProposal: (pid: string, proposalId: string) =>
+            `/projects/${pid}/budget-proposals/${proposalId}/approve`,
+        rejectBudgetProposal: (pid: string, proposalId: string) =>
+            `/projects/${pid}/budget-proposals/${proposalId}/reject`,
         delivery: (pid: string) => `/projects/${pid}/delivery`,
         revisions: (pid: string) => `/projects/${pid}/revisions`,
         cancelRevision: (pid: string, rid: string) =>
@@ -292,5 +308,22 @@ export const API = {
         phoneChangeRequests: "/admin/audit/phone-change-requests",
         reviewPhoneChange: (id: string) =>
             `/admin/audit/phone-change-requests/${id}/review`,
+        projectBudgetProposals: (pid: string) =>
+            `/admin/projects/${pid}/budget-proposals`,
+        markBudgetProposalPaid: (proposalId: string) =>
+            `/admin/budget-proposals/${proposalId}/mark-paid`,
+        completeBudgetProposal: (proposalId: string) =>
+            `/admin/budget-proposals/${proposalId}/complete`,
+        commentsSettings: "/admin/comments/settings",
+        commentSettingsByScope: (scopeKey: string) =>
+            `/admin/comments/settings/${encodeURIComponent(scopeKey)}`,
+        commentsStats: "/admin/comments/stats",
+        comments: "/admin/comments",
+        bulkModerateComments: "/admin/comments/bulk-moderate",
+        moderateComment: (commentId: string) =>
+            `/admin/comments/${commentId}/moderate`,
+        replyComment: (commentId: string) => `/admin/comments/${commentId}/reply`,
+        pinComment: (commentId: string) => `/admin/comments/${commentId}/pin`,
+        deleteComment: (commentId: string) => `/admin/comments/${commentId}`,
     },
 } as const;

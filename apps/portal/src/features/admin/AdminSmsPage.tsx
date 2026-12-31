@@ -3,6 +3,7 @@ import { RefreshCw, Save } from "lucide-react";
 import { portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { extractItems } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
 import {
     Button,
     EmptyState,
@@ -22,7 +23,7 @@ export default function AdminSmsPage() {
     const [registry, setRegistry] = useState<unknown>(null);
     const [bindingsJson, setBindingsJson] = useState("{}");
     const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
     const load = useCallback(async () => {
@@ -50,41 +51,38 @@ export default function AdminSmsPage() {
     }, [load]);
 
     const syncSenders = async () => {
-        setBusy(true);
-        try {
-            await portalApi(API.admin.smsSendersSync, { method: "POST" });
-            setFeedback({ type: "success", text: "خطوط ارسال پیامک همگام‌سازی شدند." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در همگام‌سازی خطوط" });
-        } finally {
-            setBusy(false);
-        }
+        await run("sync-senders", async () => {
+            try {
+                await portalApi(API.admin.smsSendersSync, { method: "POST" });
+                setFeedback({ type: "success", text: "خطوط ارسال پیامک همگام‌سازی شدند." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در همگام‌سازی خطوط" });
+            }
+        });
     };
 
     const syncPatterns = async () => {
-        setBusy(true);
-        try {
-            await portalApi(API.admin.smsPatternsSync, { method: "POST" });
-            setFeedback({ type: "success", text: "الگوهای پیامک همگام‌سازی شدند." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در همگام‌سازی الگوها" });
-        } finally {
-            setBusy(false);
-        }
+        await run("sync-patterns", async () => {
+            try {
+                await portalApi(API.admin.smsPatternsSync, { method: "POST" });
+                setFeedback({ type: "success", text: "الگوهای پیامک همگام‌سازی شدند." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در همگام‌سازی الگوها" });
+            }
+        });
     };
 
     const saveBindings = async () => {
-        setBusy(true);
-        try {
-            await portalApi(API.admin.smsEventBindings, { method: "PUT", body: bindingsJson });
-            setFeedback({ type: "success", text: "اتصال رویدادهای پیامکی ذخیره شد." });
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ذخیره اتصالات" });
-        } finally {
-            setBusy(false);
-        }
+        await run("save-bindings", async () => {
+            try {
+                await portalApi(API.admin.smsEventBindings, { method: "PUT", body: bindingsJson });
+                setFeedback({ type: "success", text: "اتصال رویدادهای پیامکی ذخیره شد." });
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ذخیره اتصالات" });
+            }
+        });
     };
 
     return (
@@ -94,9 +92,9 @@ export default function AdminSmsPage() {
                 subtitle="همگام‌سازی خطوط و الگوها، اتصال رویدادهای سیستم و بررسی لاگ ارسال‌ها"
                 actions={
                     <div className="flex flex-wrap gap-2">
-                        <Button variant="secondary" loading={busy} onClick={() => void syncSenders()}>همگام‌سازی خطوط</Button>
-                        <Button variant="secondary" loading={busy} onClick={() => void syncPatterns()}>همگام‌سازی الگوها</Button>
-                        <Button variant="secondary" onClick={() => void load()}><RefreshCw className="h-4 w-4" /></Button>
+                        <Button variant="secondary" loading={isBusy("sync-senders")} onClick={() => void syncSenders()}>همگام‌سازی خطوط</Button>
+                        <Button variant="secondary" loading={isBusy("sync-patterns")} onClick={() => void syncPatterns()}>همگام‌سازی الگوها</Button>
+                        <Button variant="secondary" loading={isBusy("refresh")} onClick={() => void run("refresh", load)}><RefreshCw className="h-4 w-4" /></Button>
                     </div>
                 }
             />
@@ -142,7 +140,7 @@ export default function AdminSmsPage() {
                     <GlassCard>
                         <h2 className="mb-2 text-base font-black text-slate-900 dark:text-white">ویرایش Bindings (JSON)</h2>
                         <Textarea value={bindingsJson} onChange={(e) => setBindingsJson(e.target.value)} dir="ltr" className="min-h-[240px] font-mono text-xs" />
-                        <Button className="mt-3" loading={busy} onClick={() => void saveBindings()}><Save className="h-4 w-4" /> ذخیره</Button>
+                        <Button className="mt-3" loading={isBusy("save-bindings")} onClick={() => void saveBindings()}><Save className="h-4 w-4" /> ذخیره</Button>
                     </GlassCard>
                 </div>
             ) : (

@@ -28,7 +28,7 @@ export function GlassCard({
     return (
         <div
             className={cn(
-                "rounded-3xl border border-[var(--border-card)] bg-[var(--surface-elevated)] p-5 shadow-[0_14px_40px_rgba(15,23,42,0.06)] backdrop-blur-xl transition-colors dark:shadow-none sm:p-6",
+                "rounded-2xl border border-[var(--border-card)] bg-[var(--surface-elevated)] p-5 shadow-[0_8px_30px_rgba(0,0,0,0.04)] backdrop-blur-2xl transition-colors dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] sm:p-6",
                 className
             )}
         >
@@ -47,18 +47,18 @@ export function SectionHeader({
     actions?: ReactNode;
 }) {
     return (
-        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div className="min-w-0">
+                <h1 className="text-xl font-black tracking-tight text-zinc-950 dark:text-white sm:text-2xl">
                     {title}
                 </h1>
                 {subtitle && (
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                    <p className="mt-1 text-sm leading-6 text-zinc-500 dark:text-zinc-400">
                         {subtitle}
                     </p>
                 )}
             </div>
-            {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+            {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
         </div>
     );
 }
@@ -68,40 +68,41 @@ export function StatCard({
     value,
     hint,
     icon,
-    accent = "cyan",
+    accent = "neutral",
 }: {
     label: string;
     value: string | number;
     hint?: string;
     icon: ReactNode;
-    accent?: "cyan" | "violet" | "emerald" | "amber" | "rose";
+    accent?: "neutral" | "cyan" | "violet" | "emerald" | "amber" | "rose";
 }) {
     const accentMap: Record<string, string> = {
-        cyan: "from-cyan-500/20 to-sky-500/10 text-[#08738C] dark:text-cyan-300",
-        violet: "from-violet-500/20 to-indigo-500/10 text-violet-700 dark:text-violet-300",
-        emerald: "from-emerald-500/20 to-teal-500/10 text-emerald-700 dark:text-emerald-300",
-        amber: "from-amber-500/20 to-orange-500/10 text-amber-700 dark:text-amber-300",
-        rose: "from-rose-500/20 to-pink-500/10 text-rose-700 dark:text-rose-300",
+        neutral: "bg-zinc-900/5 text-zinc-800 dark:bg-white/[0.08] dark:text-zinc-100",
+        cyan: "bg-cyan-500/10 text-cyan-700 dark:bg-cyan-400/10 dark:text-cyan-300",
+        violet: "bg-zinc-900/5 text-zinc-800 dark:bg-white/[0.08] dark:text-zinc-100",
+        emerald: "bg-emerald-500/10 text-emerald-700 dark:bg-emerald-400/10 dark:text-emerald-300",
+        amber: "bg-amber-500/10 text-amber-700 dark:bg-amber-400/10 dark:text-amber-300",
+        rose: "bg-rose-500/10 text-rose-700 dark:bg-rose-400/10 dark:text-rose-300",
     };
 
     return (
         <GlassCard className="flex items-start justify-between gap-4 p-5">
             <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <p className="text-xs font-semibold text-zinc-500 dark:text-zinc-400">
                     {label}
                 </p>
-                <p className="mt-2 truncate text-2xl font-black text-slate-900 dark:text-white">
+                <p className="mt-2 truncate text-2xl font-black tabular-nums text-zinc-950 dark:text-white">
                     {value}
                 </p>
                 {hint && (
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
                         {hint}
                     </p>
                 )}
             </div>
             <div
                 className={cn(
-                    "flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br",
+                    "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-zinc-200/70 dark:border-white/10",
                     accentMap[accent]
                 )}
             >
@@ -111,45 +112,68 @@ export function StatCard({
     );
 }
 
+const STATUS_LABELS_FA: Record<string, string> = {
+    ACTIVE: "فعال",
+    PAID: "پرداخت‌شده",
+    APPROVED: "تایید‌شده",
+    VERIFIED: "احرازشده",
+    COMPLETED: "تکمیل‌شده",
+    DELIVERED: "تحویل‌شده",
+    PUBLISHED: "منتشر‌شده",
+    SIGNED: "امضاشده",
+    OPEN: "باز",
+    ISSUED: "صادرشده",
+    IN_PROGRESS: "در حال انجام",
+    PENDING: "در انتظار",
+    WAITING: "در انتظار",
+    DRAFT: "پیش‌نویس",
+    REVIEW: "در حال بررسی",
+    REJECTED: "ردشده",
+    VOID: "باطل‌شده",
+    CANCELLED: "لغوشده",
+    TERMINATED: "خاتمه‌یافته",
+    SUSPENDED: "معلق",
+    CLOSED: "بسته‌شده",
+    SPAM: "اسپم",
+    HIDDEN: "مخفی",
+    UNPUBLISHED: "منتشرنشده",
+};
+
 const STATUS_STYLES: Record<string, string> = {
-    ACTIVE: "border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300",
-    PAID: "border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300",
-    APPROVED: "border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300",
-    VERIFIED: "border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300",
-    COMPLETED: "border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300",
-    DELIVERED: "border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300",
-    PUBLISHED: "border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300",
-    SIGNED: "border-emerald-300/60 bg-emerald-500/10 text-emerald-700 dark:border-emerald-400/25 dark:text-emerald-300",
-    OPEN: "border-cyan-300/60 bg-cyan-500/10 text-[#08738C] dark:border-cyan-400/25 dark:text-cyan-300",
-    ISSUED: "border-cyan-300/60 bg-cyan-500/10 text-[#08738C] dark:border-cyan-400/25 dark:text-cyan-300",
-    IN_PROGRESS: "border-indigo-300/60 bg-indigo-500/10 text-indigo-700 dark:border-indigo-400/25 dark:text-indigo-300",
-    PENDING: "border-amber-300/60 bg-amber-500/10 text-amber-800 dark:border-amber-400/25 dark:text-amber-300",
-    WAITING: "border-amber-300/60 bg-amber-500/10 text-amber-800 dark:border-amber-400/25 dark:text-amber-300",
-    DRAFT: "border-slate-300/70 bg-slate-500/10 text-slate-700 dark:border-slate-500/30 dark:text-slate-300",
-    REVIEW: "border-violet-300/60 bg-violet-500/10 text-violet-700 dark:border-violet-400/25 dark:text-violet-300",
-    REJECTED: "border-rose-300/60 bg-rose-500/10 text-rose-700 dark:border-rose-400/25 dark:text-rose-300",
-    VOID: "border-rose-300/60 bg-rose-500/10 text-rose-700 dark:border-rose-400/25 dark:text-rose-300",
-    CANCELLED: "border-rose-300/60 bg-rose-500/10 text-rose-700 dark:border-rose-400/25 dark:text-rose-300",
-    TERMINATED: "border-rose-300/60 bg-rose-500/10 text-rose-700 dark:border-rose-400/25 dark:text-rose-300",
-    SUSPENDED: "border-rose-300/60 bg-rose-500/10 text-rose-700 dark:border-rose-400/25 dark:text-rose-300",
-    CLOSED: "border-slate-300/70 bg-slate-500/10 text-slate-600 dark:border-slate-500/30 dark:text-slate-300",
+    ACTIVE: "text-emerald-700 dark:text-emerald-400",
+    PAID: "text-emerald-700 dark:text-emerald-400",
+    APPROVED: "text-emerald-700 dark:text-emerald-400",
+    VERIFIED: "text-emerald-700 dark:text-emerald-400",
+    COMPLETED: "text-emerald-700 dark:text-emerald-400",
+    DELIVERED: "text-emerald-700 dark:text-emerald-400",
+    PUBLISHED: "text-emerald-700 dark:text-emerald-400",
+    SIGNED: "text-emerald-700 dark:text-emerald-400",
+    OPEN: "text-cyan-700 dark:text-cyan-400",
+    ISSUED: "text-cyan-700 dark:text-cyan-400",
+    IN_PROGRESS: "text-sky-700 dark:text-sky-400",
+    PENDING: "text-amber-700 dark:text-amber-400",
+    WAITING: "text-amber-700 dark:text-amber-400",
+    DRAFT: "text-zinc-500 dark:text-zinc-400",
+    REVIEW: "text-amber-700 dark:text-amber-400",
+    REJECTED: "text-rose-700 dark:text-rose-400",
+    VOID: "text-rose-700 dark:text-rose-400",
+    CANCELLED: "text-rose-700 dark:text-rose-400",
+    TERMINATED: "text-rose-700 dark:text-rose-400",
+    SUSPENDED: "text-rose-700 dark:text-rose-400",
+    CLOSED: "text-zinc-500 dark:text-zinc-400",
+    SPAM: "text-rose-700 dark:text-rose-400",
+    HIDDEN: "text-zinc-500 dark:text-zinc-400",
 };
 
 export function StatusBadge({ status }: { status?: string | null }) {
-    const key = (status ?? "—").toUpperCase();
+    const key = (status ?? "").toUpperCase();
     const matchedKey = Object.keys(STATUS_STYLES).find((k) => key.includes(k));
-    const cls =
-        (matchedKey && STATUS_STYLES[matchedKey]) ||
-        "border-slate-300/70 bg-slate-500/10 text-slate-700 dark:border-slate-500/30 dark:text-slate-300";
+    const cls = (matchedKey && STATUS_STYLES[matchedKey]) || "text-zinc-600 dark:text-zinc-400";
+    const label = STATUS_LABELS_FA[key] ?? (status || "نامشخص");
 
     return (
-        <span
-            className={cn(
-                "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide",
-                cls
-            )}
-        >
-            {status || "نامشخص"}
+        <span className={cn("inline-flex items-center whitespace-nowrap text-xs font-bold", cls)}>
+            {label}
         </span>
     );
 }
@@ -165,9 +189,9 @@ export function FeedbackBanner({
 }) {
     const styles = {
         success:
-            "border-emerald-300/60 bg-emerald-50/90 text-emerald-900 dark:border-emerald-400/30 dark:bg-emerald-950/40 dark:text-emerald-200",
-        error: "border-rose-300/60 bg-rose-50/90 text-rose-900 dark:border-rose-400/30 dark:bg-rose-950/40 dark:text-rose-200",
-        info: "border-cyan-300/60 bg-cyan-50/90 text-slate-800 dark:border-cyan-400/30 dark:bg-cyan-950/40 dark:text-cyan-100",
+            "border-emerald-500/25 bg-emerald-500/[0.07] text-emerald-900 dark:border-emerald-400/25 dark:bg-emerald-400/[0.08] dark:text-emerald-200",
+        error: "border-rose-500/30 bg-rose-500/[0.07] text-rose-900 dark:border-rose-400/30 dark:bg-rose-400/[0.08] dark:text-rose-200",
+        info: "border-zinc-300/80 bg-white/80 text-zinc-800 dark:border-white/15 dark:bg-white/[0.05] dark:text-zinc-200",
     }[type];
 
     const Icon =
@@ -177,12 +201,12 @@ export function FeedbackBanner({
         <div
             role={type === "error" ? "alert" : "status"}
             className={cn(
-                "mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm",
+                "mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-sm backdrop-blur-xl",
                 styles
             )}
         >
-            <div className="flex items-center gap-2.5">
-                <Icon className="h-4 w-4 shrink-0" />
+            <div className="flex items-start gap-2.5">
+                <Icon className="mt-0.5 h-4 w-4 shrink-0" />
                 <span className="leading-6">{message}</span>
             </div>
             {onDismiss && (
@@ -190,7 +214,7 @@ export function FeedbackBanner({
                     type="button"
                     onClick={onDismiss}
                     aria-label="بستن پیام"
-                    className="rounded-lg p-1 opacity-70 transition hover:opacity-100"
+                    className="cursor-pointer rounded-lg p-1 opacity-70 transition hover:opacity-100"
                 >
                     <X className="h-4 w-4" />
                 </button>
@@ -209,15 +233,15 @@ export function EmptyState({
     action?: ReactNode;
 }) {
     return (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300/80 px-4 py-12 text-center dark:border-white/15">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-white/5 dark:text-slate-500">
-                <Inbox className="h-6 w-6" />
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-zinc-300/90 bg-zinc-50/40 px-4 py-12 text-center dark:border-white/12 dark:bg-white/[0.015]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-zinc-200/80 bg-white text-zinc-400 dark:border-white/10 dark:bg-white/[0.04] dark:text-zinc-500">
+                <Inbox className="h-5 w-5" />
             </div>
-            <p className="mt-3 text-sm font-bold text-slate-800 dark:text-slate-100">
+            <p className="mt-3 text-sm font-bold text-zinc-900 dark:text-zinc-100">
                 {title}
             </p>
             {description && (
-                <p className="mt-1 max-w-sm text-xs leading-6 text-slate-500 dark:text-slate-400">
+                <p className="mt-1 max-w-md text-xs leading-6 text-zinc-500 dark:text-zinc-400">
                     {description}
                 </p>
             )}
@@ -228,8 +252,8 @@ export function EmptyState({
 
 export function LoadingInline({ label = "در حال بارگذاری..." }: { label?: string }) {
     return (
-        <div className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500 dark:text-slate-400">
-            <Loader2 className="h-4 w-4 animate-spin text-[#08738C] dark:text-cyan-400" />
+        <div className="flex items-center justify-center gap-2 py-10 text-sm text-zinc-500 dark:text-zinc-400">
+            <Loader2 className="h-4 w-4 animate-spin text-zinc-900 dark:text-white" />
             <span>{label}</span>
         </div>
     );
@@ -245,32 +269,34 @@ export function Tabs({
     onChange: (id: string) => void;
 }) {
     return (
-        <div className="mb-5 flex flex-wrap gap-1.5 rounded-2xl border border-[var(--border-card)] bg-[var(--surface-elevated)] p-1.5 backdrop-blur-xl">
+        <div
+            role="tablist"
+            className="mb-5 flex flex-wrap gap-1 rounded-2xl border border-[var(--border-card)] bg-[var(--surface-elevated)] p-1.5 backdrop-blur-2xl"
+        >
             {tabs.map((t) => {
                 const isActive = t.id === active;
                 return (
                     <button
                         key={t.id}
                         type="button"
+                        role="tab"
+                        aria-selected={isActive}
                         onClick={() => onChange(t.id)}
                         className={cn(
-                            "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition sm:text-sm",
+                            "inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition sm:text-sm",
                             isActive
-                                ? "bg-gradient-to-l from-violet-500 via-indigo-500 to-cyan-500 text-white shadow-sm shadow-indigo-500/25"
-                                : "text-slate-600 hover:bg-slate-900/5 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white"
+                                ? "bg-zinc-950 text-white shadow-sm dark:bg-white dark:text-zinc-950"
+                                : "text-zinc-600 hover:bg-zinc-900/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/[0.08] dark:hover:text-white"
                         )}
                     >
                         <span>{t.label}</span>
                         {t.badge !== undefined && t.badge !== null && (
                             <span
                                 className={cn(
-                                    "rounded-full px-1.5 py-0.5 text-[10px]",
-                                    isActive
-                                        ? "bg-white/20 text-white"
-                                        : "bg-slate-200/80 text-slate-700 dark:bg-white/10 dark:text-slate-200"
+                                    "text-[11px] tabular-nums opacity-75"
                                 )}
                             >
-                                {t.badge}
+                                ({t.badge})
                             </span>
                         )}
                     </button>
@@ -296,7 +322,7 @@ export function Modal({
     if (!open) return null;
     return (
         <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md"
             onClick={onClose}
         >
             <div
@@ -305,19 +331,19 @@ export function Modal({
                 aria-label={title}
                 onClick={(e) => e.stopPropagation()}
                 className={cn(
-                    "max-h-[88vh] w-full overflow-y-auto rounded-3xl border border-[var(--border-card)] bg-[var(--surface-elevated)] p-6 shadow-2xl",
+                    "max-h-[88vh] w-full overflow-y-auto rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-glass-strong)] p-6 shadow-2xl backdrop-blur-2xl",
                     maxWidth
                 )}
             >
-                <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-200/70 pb-3 dark:border-white/10">
-                    <h2 className="text-base font-black text-slate-900 dark:text-white">
+                <div className="mb-4 flex items-center justify-between gap-3 border-b border-zinc-200/80 pb-3 dark:border-white/10">
+                    <h2 className="text-base font-black text-zinc-950 dark:text-white">
                         {title}
                     </h2>
                     <button
                         type="button"
                         onClick={onClose}
                         aria-label="بستن"
-                        className="rounded-xl p-1.5 text-slate-500 transition hover:bg-slate-900/5 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white"
+                        className="cursor-pointer rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-900/5 hover:text-zinc-950 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-white"
                     >
                         <X className="h-4 w-4" />
                     </button>
@@ -346,22 +372,24 @@ export function Button({
 }: ButtonProps) {
     const variantCls = {
         primary:
-            "bg-gradient-to-l from-violet-500 via-indigo-500 to-cyan-500 text-white shadow-sm shadow-indigo-500/20 hover:brightness-105",
+            "bg-zinc-950 text-white hover:bg-zinc-800 dark:bg-white dark:text-zinc-950 dark:hover:bg-zinc-200",
         secondary:
-            "border border-slate-300/80 bg-white/75 text-slate-800 hover:bg-white dark:border-white/15 dark:bg-white/5 dark:text-slate-100 dark:hover:bg-white/10",
-        danger: "bg-rose-600 text-white hover:bg-rose-700",
-        ghost: "text-slate-600 hover:bg-slate-900/5 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white",
+            "border border-zinc-300/90 bg-white/80 text-zinc-900 hover:bg-white dark:border-white/14 dark:bg-white/[0.05] dark:text-zinc-100 dark:hover:bg-white/[0.1]",
+        danger: "border border-rose-500/30 bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-500/20 dark:text-rose-200 dark:hover:bg-rose-500/30",
+        ghost: "text-zinc-600 hover:bg-zinc-900/5 hover:text-zinc-950 dark:text-zinc-300 dark:hover:bg-white/[0.08] dark:hover:text-white",
     }[variant];
 
     const sizeCls =
-        size === "sm" ? "px-3 py-1.5 text-xs rounded-xl" : "px-4 py-2.5 text-sm rounded-xl";
+        size === "sm"
+            ? "px-3 py-1.5 text-xs rounded-xl whitespace-nowrap"
+            : "px-4 py-2.5 text-sm rounded-xl whitespace-nowrap";
 
     return (
         <button
             type={type}
             disabled={disabled || loading}
             className={cn(
-                "inline-flex cursor-pointer items-center justify-center gap-2 font-bold transition disabled:cursor-not-allowed disabled:opacity-55",
+                "inline-flex cursor-pointer items-center justify-center gap-2 font-bold transition duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-zinc-400/50 disabled:cursor-not-allowed disabled:opacity-50",
                 variantCls,
                 sizeCls,
                 className
@@ -375,7 +403,7 @@ export function Button({
 }
 
 const controlCls =
-    "w-full rounded-xl border border-slate-300/80 bg-white/80 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 outline-none transition focus:border-[#08738C] focus:ring-2 focus:ring-cyan-500/20 dark:border-white/15 dark:bg-slate-900/60 dark:text-white dark:placeholder:text-slate-500 dark:focus:border-cyan-400";
+    "w-full rounded-xl border border-zinc-300/85 bg-white/90 px-3.5 py-2.5 text-sm text-zinc-950 placeholder:text-zinc-400 outline-none transition focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10 dark:border-white/12 dark:bg-black/50 dark:text-zinc-100 dark:placeholder:text-zinc-500 dark:focus:border-white/40 dark:focus:ring-white/10";
 
 export function Field({
     label,
@@ -388,12 +416,12 @@ export function Field({
 }) {
     return (
         <label className="block space-y-1.5">
-            <span className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+            <span className="block text-xs font-bold text-zinc-700 dark:text-zinc-300">
                 {label}
             </span>
             {children}
             {hint && (
-                <span className="block text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="block text-[11px] leading-5 text-zinc-500 dark:text-zinc-400">
                     {hint}
                 </span>
             )}
@@ -411,7 +439,7 @@ export function Select({
     ...rest
 }: SelectHTMLAttributes<HTMLSelectElement>) {
     return (
-        <select className={cn(controlCls, className)} {...rest}>
+        <select className={cn(controlCls, "cursor-pointer", className)} {...rest}>
             {children}
         </select>
     );
@@ -437,9 +465,9 @@ export function DataTable({
     children: ReactNode;
 }) {
     return (
-        <div className="overflow-x-auto rounded-2xl border border-slate-200/70 dark:border-white/10">
-            <table className="w-full min-w-[640px] border-collapse text-right text-sm">
-                <thead className="bg-slate-100/75 text-xs font-bold text-slate-600 dark:bg-white/5 dark:text-slate-300">
+        <div className="overflow-x-auto rounded-2xl border border-zinc-200/80 dark:border-white/10">
+            <table className="w-full min-w-[640px] border-collapse text-right text-sm tabular-nums">
+                <thead className="bg-zinc-100/80 text-xs font-bold text-zinc-600 dark:bg-white/[0.04] dark:text-zinc-400">
                     <tr>
                         {headers.map((h) => (
                             <th key={h} className="whitespace-nowrap px-4 py-3">
@@ -448,7 +476,7 @@ export function DataTable({
                         ))}
                     </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-200/60 dark:divide-white/10">
+                <tbody className="divide-y divide-zinc-200/70 dark:divide-white/[0.07]">
                     {children}
                 </tbody>
             </table>

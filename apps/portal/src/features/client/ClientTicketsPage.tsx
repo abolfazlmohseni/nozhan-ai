@@ -4,6 +4,7 @@ import { portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { useAuth } from "../../shared/auth/authContext";
 import { extractItems, formatBytes, formatDateFa } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
 import {
     Button,
     EmptyState,
@@ -61,7 +62,7 @@ export default function ClientTicketsPage() {
     const [attachmentFile, setAttachmentFile] = useState<File | null>(null);
 
     const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
     const load = useCallback(async () => {
@@ -137,69 +138,66 @@ export default function ClientTicketsPage() {
     const handleCreate = async (e: FormEvent) => {
         e.preventDefault();
         if (!activeCompanyId || !subject.trim() || !body.trim()) return;
-        setBusy(true);
-        try {
-            const assetId = await uploadAttachmentIfAny();
-            await portalApi(API.companies.tickets(activeCompanyId), {
-                method: "POST",
-                body: JSON.stringify({
-                    subject: subject.trim(),
-                    departmentId: departmentId || undefined,
-                    priority,
-                    body: body.trim(),
-                    attachmentAssetIds: assetId ? [assetId] : undefined,
-                }),
-            });
-            setCreateOpen(false);
-            setSubject("");
-            setBody("");
-            setAttachmentFile(null);
-            setFeedback({ type: "success", text: "تیکت جدید با موفقیت ثبت شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت تیکت" });
-        } finally {
-            setBusy(false);
-        }
+        await run("create", async () => {
+            try {
+                const assetId = await uploadAttachmentIfAny();
+                await portalApi(API.companies.tickets(activeCompanyId), {
+                    method: "POST",
+                    body: JSON.stringify({
+                        subject: subject.trim(),
+                        departmentId: departmentId || undefined,
+                        priority,
+                        body: body.trim(),
+                        attachmentAssetIds: assetId ? [assetId] : undefined,
+                    }),
+                });
+                setCreateOpen(false);
+                setSubject("");
+                setBody("");
+                setAttachmentFile(null);
+                setFeedback({ type: "success", text: "تیکت جدید با موفقیت ثبت شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت تیکت" });
+            }
+        });
     };
 
     const handleReply = async (e: FormEvent) => {
         e.preventDefault();
         if (!selectedId || !replyBody.trim()) return;
-        setBusy(true);
-        try {
-            const assetId = await uploadAttachmentIfAny();
-            await portalApi(API.support.ticketMessages(selectedId), {
-                method: "POST",
-                body: JSON.stringify({
-                    body: replyBody.trim(),
-                    attachmentAssetIds: assetId ? [assetId] : undefined,
-                }),
-            });
-            setReplyBody("");
-            setAttachmentFile(null);
-            setFeedback({ type: "success", text: "پاسخ شما ارسال شد." });
-            await loadThread(selectedId);
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ارسال پاسخ" });
-        } finally {
-            setBusy(false);
-        }
+        await run("reply", async () => {
+            try {
+                const assetId = await uploadAttachmentIfAny();
+                await portalApi(API.support.ticketMessages(selectedId), {
+                    method: "POST",
+                    body: JSON.stringify({
+                        body: replyBody.trim(),
+                        attachmentAssetIds: assetId ? [assetId] : undefined,
+                    }),
+                });
+                setReplyBody("");
+                setAttachmentFile(null);
+                setFeedback({ type: "success", text: "پاسخ شما ارسال شد." });
+                await loadThread(selectedId);
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ارسال پاسخ" });
+            }
+        });
     };
 
     const handleClose = async () => {
         if (!selectedId) return;
-        setBusy(true);
-        try {
-            await portalApi(API.support.ticketClose(selectedId), { method: "POST" });
-            setFeedback({ type: "info", text: "تیکت بسته شد." });
-            await load();
-            await loadThread(selectedId);
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در بستن تیکت" });
-        } finally {
-            setBusy(false);
-        }
+        await run("close", async () => {
+            try {
+                await portalApi(API.support.ticketClose(selectedId), { method: "POST" });
+                setFeedback({ type: "info", text: "تیکت بسته شد." });
+                await load();
+                await loadThread(selectedId);
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در بستن تیکت" });
+            }
+        });
     };
 
     return (
@@ -275,7 +273,7 @@ export default function ClientTicketsPage() {
                                     </div>
                                     <div className="flex gap-2">
                                         <StatusBadge status={selectedTicket.status} />
-                                        <Button size="sm" variant="secondary" loading={busy} onClick={() => void handleClose()}>
+                                        <Button size="sm" variant="secondary" loading={isBusy("close")} onClick={() => void handleClose()}>
                                             <Lock className="h-3.5 w-3.5" />
                                             بستن تیکت
                                         </Button>
@@ -318,7 +316,7 @@ export default function ClientTicketsPage() {
                                                 onChange={(e) => setAttachmentFile(e.target.files?.[0] ?? null)}
                                             />
                                         </label>
-                                        <Button type="submit" loading={busy}>
+                                        <Button type="submit" loading={isBusy("reply")}>
                                             <Send className="h-4 w-4" />
                                             ارسال پاسخ
                                         </Button>
@@ -363,7 +361,7 @@ export default function ClientTicketsPage() {
                     </Field>
                     <div className="flex justify-end gap-2">
                         <Button variant="secondary" onClick={() => setCreateOpen(false)}>انصراف</Button>
-                        <Button type="submit" loading={busy}>ثبت تیکت</Button>
+                        <Button type="submit" loading={isBusy("create")}>ثبت تیکت</Button>
                     </div>
                 </form>
             </Modal>

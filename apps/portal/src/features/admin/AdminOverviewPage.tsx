@@ -13,6 +13,7 @@ import {
 import { portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { extractItems } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
 import {
     Button,
     EmptyState,
@@ -36,7 +37,7 @@ export default function AdminOverviewPage() {
     const [missingVideos, setMissingVideos] = useState<Array<Record<string, unknown>>>([]);
     const [auditStats, setAuditStats] = useState<Record<string, unknown> | null>(null);
     const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
     const load = useCallback(async () => {
@@ -79,16 +80,15 @@ export default function AdminOverviewPage() {
     }, [load]);
 
     const runJob = async (key: string) => {
-        setBusy(true);
-        try {
-            await portalApi(API.admin.jobRun(key), { method: "POST" });
-            setFeedback({ type: "success", text: `جاب «${key}» با موفقیت اجرا شد.` });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در اجرای جاب" });
-        } finally {
-            setBusy(false);
-        }
+        await run(`job-${key}`, async () => {
+            try {
+                await portalApi(API.admin.jobRun(key), { method: "POST" });
+                setFeedback({ type: "success", text: `جاب «${key}» با موفقیت اجرا شد.` });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در اجرای جاب" });
+            }
+        });
     };
 
     return (
@@ -124,7 +124,7 @@ export default function AdminOverviewPage() {
                     label="کل رویدادهای حسابرسی"
                     value={String(auditStats?.totalLogs ?? auditStats?.total ?? "—")}
                     icon={<ShieldCheck className="h-5 w-5" />}
-                    accent="violet"
+                    accent="neutral"
                 />
                 <StatCard
                     label="دسترسی سریع مالی"
@@ -158,7 +158,7 @@ export default function AdminOverviewPage() {
                                                     <StatusBadge status={j.status} />
                                                 </div>
                                             </div>
-                                            <Button size="sm" variant="secondary" loading={busy} onClick={() => void runJob(key)}>
+                                            <Button size="sm" variant="secondary" loading={isBusy(`job-${key}`)} onClick={() => void runJob(key)}>
                                                 <Play className="h-3.5 w-3.5" />
                                                 اجرای دستی
                                             </Button>

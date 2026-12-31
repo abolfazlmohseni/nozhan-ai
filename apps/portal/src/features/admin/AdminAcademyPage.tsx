@@ -3,6 +3,8 @@ import { Plus, RefreshCw } from "lucide-react";
 import { portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { extractItems } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
+import { AcademyCapabilitySelect } from "../../shared/components/Pickers";
 import {
     Button,
     EmptyState,
@@ -24,7 +26,7 @@ export default function AdminAcademyPage() {
     const [tutTitle, setTutTitle] = useState("");
     const [tutCapId, setTutCapId] = useState("");
     const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
     const load = useCallback(async () => {
@@ -49,38 +51,37 @@ export default function AdminAcademyPage() {
 
     const handleCreateCap = async (e: FormEvent) => {
         e.preventDefault();
-        setBusy(true);
-        try {
-            await portalApi(API.admin.academyCapabilities, {
-                method: "POST",
-                body: JSON.stringify({ name: capName.trim() }),
-            });
-            setCapName("");
-            setFeedback({ type: "success", text: "قابلیت آموزشی ثبت شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت قابلیت" });
-        } finally {
-            setBusy(false);
-        }
+        await run("create-cap", async () => {
+            try {
+                await portalApi(API.admin.academyCapabilities, {
+                    method: "POST",
+                    body: JSON.stringify({ name: capName.trim() }),
+                });
+                setCapName("");
+                setFeedback({ type: "success", text: "قابلیت آموزشی ثبت شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت قابلیت" });
+            }
+        });
     };
 
     const handleCreateTut = async (e: FormEvent) => {
         e.preventDefault();
-        setBusy(true);
-        try {
-            await portalApi(API.admin.academyTutorials, {
-                method: "POST",
-                body: JSON.stringify({ title: tutTitle.trim(), capabilityId: tutCapId.trim() || undefined }),
-            });
-            setTutTitle("");
-            setFeedback({ type: "success", text: "درس آموزشی ایجاد شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ایجاد درس" });
-        } finally {
-            setBusy(false);
-        }
+        await run("create-tut", async () => {
+            try {
+                await portalApi(API.admin.academyTutorials, {
+                    method: "POST",
+                    body: JSON.stringify({ title: tutTitle.trim(), capabilityId: tutCapId || undefined }),
+                });
+                setTutTitle("");
+                setTutCapId("");
+                setFeedback({ type: "success", text: "درس آموزشی ایجاد شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ایجاد درس" });
+            }
+        });
     };
 
     return (
@@ -113,8 +114,8 @@ export default function AdminAcademyPage() {
                     <GlassCard>
                         <form onSubmit={handleCreateTut} className="space-y-3">
                             <Field label="عنوان درس"><Input value={tutTitle} onChange={(e) => setTutTitle(e.target.value)} required /></Field>
-                            <Field label="شناسه قابلیت (اختیاری)"><Input value={tutCapId} onChange={(e) => setTutCapId(e.target.value)} dir="ltr" /></Field>
-                            <Button type="submit" loading={busy}><Plus className="h-4 w-4" /> افزودن درس</Button>
+                            <Field label="انتخاب قابلیت آموزشی (اختیاری)"><AcademyCapabilitySelect value={tutCapId} onChange={setTutCapId} /></Field>
+                            <Button type="submit" loading={isBusy("create-tut")}><Plus className="h-4 w-4" /> افزودن درس</Button>
                         </form>
                     </GlassCard>
                     <GlassCard>
@@ -134,7 +135,7 @@ export default function AdminAcademyPage() {
                     <GlassCard>
                         <form onSubmit={handleCreateCap} className="space-y-3">
                             <Field label="نام قابلیت آموزشی"><Input value={capName} onChange={(e) => setCapName(e.target.value)} required /></Field>
-                            <Button type="submit" loading={busy}><Plus className="h-4 w-4" /> افزودن</Button>
+                            <Button type="submit" loading={isBusy("create-cap")}><Plus className="h-4 w-4" /> افزودن</Button>
                         </form>
                     </GlassCard>
                     <GlassCard>

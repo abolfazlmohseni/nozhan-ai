@@ -4,6 +4,8 @@ import { downloadBlob, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { useAuth } from "../../shared/auth/authContext";
 import { extractItems, formatDateFa, formatIrr } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
+import { formatBillingPeriod } from "../../shared/constants/billing";
 import {
     Button,
     DataTable,
@@ -45,13 +47,15 @@ interface SubscriptionItem {
     status?: string;
     nextBillingAt?: string;
     amount?: number | string;
+    billingPeriod?: string | null;
+    customIntervalValue?: number | null;
 }
 
 export default function ClientBillingPage() {
     const { activeCompanyId } = useAuth();
     const [tab, setTab] = useState("invoices");
     const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
     const [wallet, setWallet] = useState<{ balance?: number | string; availableBalance?: number | string } | null>(null);
@@ -105,59 +109,59 @@ export default function ClientBillingPage() {
     const handleWalletPay = async (e: FormEvent) => {
         e.preventDefault();
         if (!activeCompanyId || !payInvoiceId) return;
-        setBusy(true);
-        try {
-            await portalApi(API.companies.walletPayments(activeCompanyId), {
-                method: "POST",
-                body: JSON.stringify({
-                    invoiceId: payInvoiceId,
-                    amount: payAmount ? Number(payAmount) : undefined,
-                }),
-            });
-            setPayAmount("");
-            setFeedback({ type: "success", text: "پرداخت از کیف پول با موفقیت انجام شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در پرداخت از کیف پول" });
-        } finally {
-            setBusy(false);
-        }
+        await run("walletPay", async () => {
+            try {
+                await portalApi(API.companies.walletPayments(activeCompanyId), {
+                    method: "POST",
+                    body: JSON.stringify({
+                        invoiceId: payInvoiceId,
+                        amount: payAmount ? Number(payAmount) : undefined,
+                    }),
+                });
+                setPayAmount("");
+                setFeedback({ type: "success", text: "پرداخت از کیف پول با موفقیت انجام شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در پرداخت از کیف پول" });
+            }
+        });
     };
 
     const handleOfflineSubmit = async (e: FormEvent) => {
         e.preventDefault();
         if (!activeCompanyId) return;
-        setBusy(true);
-        try {
-            const fd = new FormData();
-            if (offlineInvoiceId) fd.append("invoiceId", offlineInvoiceId);
-            if (offlineMethodId) fd.append("paymentMethodId", offlineMethodId);
-            if (offlineAmount) fd.append("amount", offlineAmount);
-            if (offlineRef) fd.append("trackingCode", offlineRef);
-            if (receiptFile) fd.append("file", receiptFile);
+        await run("offlineSubmit", async () => {
+            try {
+                const fd = new FormData();
+                if (offlineInvoiceId) fd.append("invoiceId", offlineInvoiceId);
+                if (offlineMethodId) fd.append("paymentMethodId", offlineMethodId);
+                if (offlineAmount) fd.append("amount", offlineAmount);
+                if (offlineRef) fd.append("trackingCode", offlineRef);
+                if (receiptFile) fd.append("file", receiptFile);
 
-            await portalApi(API.companies.offlinePayments(activeCompanyId), {
-                method: "POST",
-                body: fd,
-            });
-            setOfflineRef("");
-            setOfflineAmount("");
-            setReceiptFile(null);
-            setFeedback({ type: "success", text: "فیش پرداخت آفلاین برای بررسی ارسال شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت فیش پرداخت" });
-        } finally {
-            setBusy(false);
-        }
+                await portalApi(API.companies.offlinePayments(activeCompanyId), {
+                    method: "POST",
+                    body: fd,
+                });
+                setOfflineRef("");
+                setOfflineAmount("");
+                setReceiptFile(null);
+                setFeedback({ type: "success", text: "فیش پرداخت آفلاین برای بررسی ارسال شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت فیش پرداخت" });
+            }
+        });
     };
 
     const handleDownloadPdf = async (id: string) => {
-        try {
-            await downloadBlob(API.invoices.pdf(id), `invoice-${id}.pdf`);
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در دانلود PDF فاکتور" });
-        }
+        await run(`pdf:${id}`, async () => {
+            try {
+                await downloadBlob(API.invoices.pdf(id), `invoice-${id}.pdf`);
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در دانلود PDF فاکتور" });
+            }
+        });
     };
 
     return (
@@ -198,7 +202,7 @@ export default function ClientBillingPage() {
                     label="اشتراک‌های ثبت‌شده"
                     value={subs.length}
                     icon={<Upload className="h-5 w-5" />}
-                    accent="violet"
+                    accent="neutral"
                 />
             </div>
 
@@ -237,6 +241,7 @@ export default function ClientBillingPage() {
                                             <Button
                                                 size="sm"
                                                 variant="secondary"
+                                                loading={isBusy(`pdf:${inv.id}`)}
                                                 onClick={() => void handleDownloadPdf(inv.id)}
                                             >
                                                 <Download className="h-3.5 w-3.5" />
@@ -272,7 +277,7 @@ export default function ClientBillingPage() {
                                     placeholder="کل مبلغ فاکتور"
                                 />
                             </Field>
-                            <Button type="submit" loading={busy}>پرداخت با کیف پول</Button>
+                            <Button type="submit" loading={isBusy("walletPay")}>پرداخت با کیف پول</Button>
                         </form>
                     </GlassCard>
                 </div>
@@ -321,7 +326,7 @@ export default function ClientBillingPage() {
                                     onChange={(e) => setReceiptFile(e.target.files?.[0] ?? null)}
                                 />
                             </Field>
-                            <Button type="submit" loading={busy}>
+                            <Button type="submit" loading={isBusy("offlineSubmit")}>
                                 <Upload className="h-4 w-4" />
                                 ثبت و ارسال رسید
                             </Button>
@@ -358,11 +363,14 @@ export default function ClientBillingPage() {
                     {subs.length === 0 ? (
                         <EmptyState title="اشتراکی ثبت نشده است" />
                     ) : (
-                        <DataTable headers={["عنوان", "مبلغ", "سررسید بعدی", "وضعیت"]}>
+                        <DataTable headers={["عنوان", "دوره صورتحساب", "مبلغ", "سررسید بعدی", "وضعیت"]}>
                             {subs.map((s) => (
                                 <tr key={s.id}>
                                     <td className="px-4 py-3 font-bold text-slate-900 dark:text-white">
                                         {s.title || s.planName || s.id}
+                                    </td>
+                                    <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                                        {formatBillingPeriod(s.billingPeriod, s.customIntervalValue)}
                                     </td>
                                     <td className="px-4 py-3">{formatIrr(s.amount)}</td>
                                     <td className="px-4 py-3 text-xs text-slate-500">

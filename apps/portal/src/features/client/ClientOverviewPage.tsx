@@ -164,7 +164,7 @@ export default function ClientOverviewPage() {
                     label="تیکت‌های فعال"
                     value={openTickets.length}
                     icon={<Headphones className="h-5 w-5" />}
-                    accent="violet"
+                    accent="neutral"
                 />
             </div>
 

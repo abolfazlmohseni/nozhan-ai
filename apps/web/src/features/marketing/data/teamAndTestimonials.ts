@@ -43,7 +43,7 @@ export const TEAM_MEMBERS: TeamMemberItem[] = [
         name: "سارا محمدی",
         role: "طراح UI/UX",
         email: "sara@nozhantech.ir",
-        linkHref: "/portfolio",
+        linkHref: "/#portfolio",
         avatarGradientClass: "from-violet-500 via-purple-500 to-fuchsia-500",
         ringClass: "border-fuchsia-400/50 dark:border-fuchsia-400/40",
         glowRgba: "rgba(217, 70, 239, 0.24)",

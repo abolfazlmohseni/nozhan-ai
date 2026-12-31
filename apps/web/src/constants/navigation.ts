@@ -5,11 +5,16 @@ export interface NavItem {
 
 export const NAV_ITEMS: NavItem[] = [
     { label: "خانه", href: "/" },
-    { label: "خدمات", href: "/#services" },
+    { label: "خدمات", href: "/services" },
     { label: "نمونه‌کارها", href: "/#portfolio" },
-    { label: "وبلاگ", href: "/#blog" },
+    { label: "درباره ما", href: "/about" },
     { label: "تماس با ما", href: "/contact" },
 ];
+
+export const LOGIN_CTA = {
+    label: "ورود به پنل",
+    href: "/login",
+};
 
 export const PRIMARY_CTA = {
     label: "شروع پروژه",

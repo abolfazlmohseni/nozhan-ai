@@ -3,6 +3,7 @@ import { Archive, CheckCircle2, Download, RefreshCw, XCircle } from "lucide-reac
 import { downloadBlob, portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { extractItems, formatDateFa } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
 import {
     Button,
     EmptyState,
@@ -25,7 +26,7 @@ export default function AdminAuditPage() {
     const [retentionJson, setRetentionJson] = useState("{}");
     const [search, setSearch] = useState("");
     const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
     const load = useCallback(async () => {
@@ -51,38 +52,36 @@ export default function AdminAuditPage() {
     }, [load]);
 
     const handleArchivePrune = async (dryRun: boolean) => {
-        setBusy(true);
-        try {
-            const res = await portalApi(API.admin.auditArchivePrune, {
-                method: "POST",
-                body: JSON.stringify({ dryRun }),
-            });
-            setFeedback({
-                type: "info",
-                text: `${dryRun ? "شبیه‌سازی (Dry Run)" : "آرشیو و پاک‌سازی"} انجام شد: ${JSON.stringify(res)}`,
-            });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در آرشیو" });
-        } finally {
-            setBusy(false);
-        }
+        await run(dryRun ? "prune-dry" : "prune-real", async () => {
+            try {
+                const res = await portalApi(API.admin.auditArchivePrune, {
+                    method: "POST",
+                    body: JSON.stringify({ dryRun }),
+                });
+                setFeedback({
+                    type: "info",
+                    text: `${dryRun ? "شبیه‌سازی (Dry Run)" : "آرشیو و پاک‌سازی"} انجام شد: ${JSON.stringify(res)}`,
+                });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در آرشیو" });
+            }
+        });
     };
 
     const reviewPhoneChange = async (id: string, decision: "APPROVED" | "REJECTED") => {
-        setBusy(true);
-        try {
-            await portalApi(API.admin.reviewPhoneChange(id), {
-                method: "POST",
-                body: JSON.stringify({ decision }),
-            });
-            setFeedback({ type: "success", text: `درخواست تغییر شماره ${decision === "APPROVED" ? "تایید" : "رد"} شد.` });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در بررسی درخواست" });
-        } finally {
-            setBusy(false);
-        }
+        await run(`phone-${id}-${decision}`, async () => {
+            try {
+                await portalApi(API.admin.reviewPhoneChange(id), {
+                    method: "POST",
+                    body: JSON.stringify({ decision }),
+                });
+                setFeedback({ type: "success", text: `درخواست تغییر شماره ${decision === "APPROVED" ? "تایید" : "رد"} شد.` });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در بررسی درخواست" });
+            }
+        });
     };
 
     return (
@@ -144,13 +143,13 @@ export default function AdminAuditPage() {
                         <h2 className="text-base font-black text-slate-900 dark:text-white">سیاست نگهداری (Retention)</h2>
                         <Textarea value={retentionJson} onChange={(e) => setRetentionJson(e.target.value)} dir="ltr" className="min-h-[180px] font-mono text-xs" />
                         <div className="flex flex-wrap gap-2">
-                            <Button loading={busy} onClick={() => void portalApi(API.admin.auditRetention, { method: "PUT", body: retentionJson }).then(() => setFeedback({ type: "success", text: "سیاست نگهداری ذخیره شد." }))}>
+                            <Button loading={isBusy("save-ret")} onClick={() => void run("save-ret", () => portalApi(API.admin.auditRetention, { method: "PUT", body: retentionJson }).then(() => setFeedback({ type: "success", text: "سیاست نگهداری ذخیره شد." })))}>
                                 ذخیره سیاست
                             </Button>
-                            <Button variant="secondary" loading={busy} onClick={() => void handleArchivePrune(true)}>
+                            <Button variant="secondary" loading={isBusy("prune-dry")} onClick={() => void handleArchivePrune(true)}>
                                 <Archive className="h-4 w-4" /> شبیه‌سازی آرشیو
                             </Button>
-                            <Button variant="danger" loading={busy} onClick={() => void handleArchivePrune(false)}>
+                            <Button variant="danger" loading={isBusy("prune-real")} onClick={() => void handleArchivePrune(false)}>
                                 اجرای آرشیو واقعی
                             </Button>
                         </div>
@@ -190,10 +189,10 @@ export default function AdminAuditPage() {
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <StatusBadge status={String(r.status ?? "PENDING")} />
-                                            <Button size="sm" onClick={() => void reviewPhoneChange(id, "APPROVED")}>
+                                            <Button size="sm" loading={isBusy(`phone-${id}-APPROVED`)} onClick={() => void reviewPhoneChange(id, "APPROVED")}>
                                                 <CheckCircle2 className="h-3.5 w-3.5" /> تایید
                                             </Button>
-                                            <Button size="sm" variant="danger" onClick={() => void reviewPhoneChange(id, "REJECTED")}>
+                                            <Button size="sm" variant="danger" loading={isBusy(`phone-${id}-REJECTED`)} onClick={() => void reviewPhoneChange(id, "REJECTED")}>
                                                 <XCircle className="h-3.5 w-3.5" /> رد
                                             </Button>
                                         </div>

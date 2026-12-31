@@ -3,6 +3,7 @@ import { Calculator, PackagePlus, Send } from "lucide-react";
 import { portalApi } from "../../shared/api/client";
 import { API } from "../../shared/api/endpoints";
 import { extractItems, formatDateFa, formatIrr } from "../../shared/security/url";
+import { useBusy } from "../../shared/hooks/useBusy";
 import {
     Button,
     EmptyState,
@@ -49,7 +50,7 @@ export default function ClientPackagesPage() {
     const [note, setNote] = useState("");
     const [myPackages, setMyPackages] = useState<CustomPackageRow[]>([]);
     const [loading, setLoading] = useState(true);
-    const [busy, setBusy] = useState(false);
+    const { isBusy, run } = useBusy();
     const [feedback, setFeedback] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
     const load = useCallback(async () => {
@@ -107,21 +108,20 @@ export default function ClientPackagesPage() {
 
     const handleEstimate = async () => {
         if (!serviceId) return;
-        setBusy(true);
-        try {
-            const res = await portalApi<Record<string, unknown>>(
-                API.public.estimateCustomPackage(serviceId),
-                {
-                    method: "POST",
-                    body: JSON.stringify({ capabilityIds: selectedCaps }),
-                }
-            );
-            setEstimate(res);
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در برآورد قیمت" });
-        } finally {
-            setBusy(false);
-        }
+        await run("estimate", async () => {
+            try {
+                const res = await portalApi<Record<string, unknown>>(
+                    API.public.estimateCustomPackage(serviceId),
+                    {
+                        method: "POST",
+                        body: JSON.stringify({ capabilityIds: selectedCaps }),
+                    }
+                );
+                setEstimate(res);
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در برآورد قیمت" });
+            }
+        });
     };
 
     const handleSubmitPackage = async () => {
@@ -129,26 +129,25 @@ export default function ClientPackagesPage() {
             setFeedback({ type: "info", text: "حداقل یک قابلیت انتخاب کنید." });
             return;
         }
-        setBusy(true);
-        try {
-            await portalApi(API.customPackages.create, {
-                method: "POST",
-                body: JSON.stringify({
-                    serviceId,
-                    capabilityIds: selectedCaps,
-                    note: note.trim() || undefined,
-                }),
-            });
-            setNote("");
-            setSelectedCaps([]);
-            setEstimate(null);
-            setFeedback({ type: "success", text: "پکیج سفارشی شما ثبت شد." });
-            await load();
-        } catch (err) {
-            setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت پکیج" });
-        } finally {
-            setBusy(false);
-        }
+        await run("submitPackage", async () => {
+            try {
+                await portalApi(API.customPackages.create, {
+                    method: "POST",
+                    body: JSON.stringify({
+                        serviceId,
+                        capabilityIds: selectedCaps,
+                        note: note.trim() || undefined,
+                    }),
+                });
+                setNote("");
+                setSelectedCaps([]);
+                setEstimate(null);
+                setFeedback({ type: "success", text: "پکیج سفارشی شما ثبت شد." });
+                await load();
+            } catch (err) {
+                setFeedback({ type: "error", text: err instanceof Error ? err.message : "خطا در ثبت پکیج" });
+            }
+        });
     };
 
     return (
@@ -230,11 +229,11 @@ export default function ClientPackagesPage() {
                         </div>
 
                         <div className="mt-4 flex flex-wrap gap-2">
-                            <Button variant="secondary" loading={busy} onClick={() => void handleEstimate()}>
+                            <Button variant="secondary" loading={isBusy("estimate")} onClick={() => void handleEstimate()}>
                                 <Calculator className="h-4 w-4" />
                                 برآورد قیمت ({selectedCaps.length})
                             </Button>
-                            <Button loading={busy} onClick={() => void handleSubmitPackage()}>
+                            <Button loading={isBusy("submitPackage")} onClick={() => void handleSubmitPackage()}>
                                 <Send className="h-4 w-4" />
                                 ثبت سفارش پکیج
                             </Button>

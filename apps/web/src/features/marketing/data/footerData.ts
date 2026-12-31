@@ -6,15 +6,16 @@ export interface FooterLinkItem {
 export const FOOTER_SERVICES_LINKS: FooterLinkItem[] = [
     { label: "طراحی سایت وردپرس", href: "/services#wordpress" },
     { label: "کدنویسی اختصاصی", href: "/services#custom-dev" },
-    { label: "طراحی UI/UX", href: "/services#ui-ux" },
+    { label: "تعرفه‌ها و پلن‌ها", href: "/services#plans" },
     { label: "سئو و بهینه‌سازی سرعت", href: "/services#seo-speed" },
 ];
 
 export const FOOTER_COMPANY_LINKS: FooterLinkItem[] = [
     { label: "درباره ما", href: "/about" },
-    { label: "نمونه‌کارها", href: "/portfolio" },
+    { label: "نمونه‌کارها", href: "/#portfolio" },
     { label: "تیم ما", href: "/#team" },
     { label: "تماس با ما", href: "/contact" },
+    { label: "ورود به پنل کاربری", href: "/login" },
 ];
 
 export const FOOTER_CONTACT_INFO = {
