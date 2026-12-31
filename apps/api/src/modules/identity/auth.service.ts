@@ -118,7 +118,7 @@ export class AuthService {
       if (!user.isActive || user.deletedAt) throw new UnauthorizedException('AUTH_ACCOUNT_INACTIVE');
       const session = await tx.userSession.create({ data: { userId: user.id, tokenHash, expiresAt, ...details } });
       await tx.auditLog.create({ data: { actorId: user.id, sessionId: session.id, requestId: req.requestId ?? null, action: 'auth.login.succeeded', resourceType: 'user', resourceId: user.id, source: AuditSource.API, status: AuditStatus.SUCCESS, ...details } });
-      return { user: { id: user.id, phone: user.phone, firstName: user.firstName, lastName: user.lastName, email: user.email } };
+      return { user: { id: user.id, phone: user.phone, firstName: user.firstName, lastName: user.lastName } };
     });
     return { ...result, accessToken: rawToken, tokenType: 'Bearer', expiresAt: expiresAt.toISOString() };
   }
@@ -173,7 +173,6 @@ export class AuthService {
         phone: true,
         firstName: true,
         lastName: true,
-        email: true,
         phoneVerifiedAt: true,
         companyMemberships: {
           where: { isActive: true, company: { isActive: true, deletedAt: null } },
@@ -327,7 +326,6 @@ export class AuthService {
         phone: user.phone,
         firstName: user.firstName,
         lastName: user.lastName,
-        email: user.email,
         phoneVerifiedAt: user.phoneVerifiedAt,
       },
       memberships,
@@ -342,32 +340,12 @@ export class AuthService {
   }
 
   async getPermissionCatalog(userId: string) {
-    const MODULE_LABELS_FA: Record<string, string> = {
-      academy: 'آموزش و آکادمی',
-      audit: 'گزارش‌ها و لاگ سیستم',
-      authorization: 'نقش‌ها و سطح دسترسی',
-      billing: 'مالی، فاکتور و پرداخت',
-      catalog: 'خدمات و پلن‌ها',
-      companies: 'شرکت و اعضا',
-      contracts: 'قراردادها',
-      crm: 'درخواست‌های مشاوره',
-      forms: 'فرم‌ها و اطلاعات پروژه',
-      projects: 'پروژه‌ها و تحویل',
-      'public-site': 'محتوای سایت، وبلاگ و دیدگاه‌ها',
-      sites: 'سایت‌ها و دامنه‌ها',
-      sms: 'پیامک و اطلاع‌رسانی',
-      storage: 'فایل‌ها و فضای ذخیره‌سازی',
-    };
     const staff = await this.db.staffMember.findUnique({ where: { userId }, select: { isActive: true, deletedAt: true, terminatedAt: true } });
     const canSeeAdmin = Boolean(staff?.isActive && !staff.deletedAt && !staff.terminatedAt);
-    const rawPermissions = await this.db.permission.findMany({ where: { isActive: true, deletedAt: null, ...(canSeeAdmin ? {} : { audience: 'CUSTOMER' }) }, orderBy: [{ moduleKey: 'asc' }, { code: 'asc' }], select: { code: true, name: true, description: true, moduleKey: true, audience: true, scope: true, isSensitive: true, isDelegable: true } });
-    const permissions = rawPermissions.map(p => ({
-      ...p,
-      moduleLabel: MODULE_LABELS_FA[p.moduleKey] ?? p.moduleKey,
-    }));
+    const permissions = await this.db.permission.findMany({ where: { isActive: true, deletedAt: null, ...(canSeeAdmin ? {} : { audience: 'CUSTOMER' }) }, orderBy: [{ moduleKey: 'asc' }, { code: 'asc' }], select: { code: true, name: true, description: true, moduleKey: true, audience: true, scope: true, isSensitive: true, isDelegable: true } });
     const modules = new Map<string, typeof permissions>();
     for (const permission of permissions) modules.set(permission.moduleKey, [...(modules.get(permission.moduleKey) ?? []), permission]);
-    return { modules: Object.fromEntries(modules), moduleLabels: MODULE_LABELS_FA, permissions };
+    return { modules: Object.fromEntries(modules), permissions };
   }
 
   async switchContext(userId: string, sessionId: string, companyId: string | null, projectId: string | null) {
@@ -440,13 +418,10 @@ export class AuthService {
       updateData.lastName = body.lastName === null ? null : body.lastName.trim() || null;
     }
     if (body.email !== undefined) {
-      if (body.email === null || (typeof body.email === 'string' && body.email.trim() === '')) {
-        updateData.email = null;
-      } else if (typeof body.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()) || body.email.trim().length > 254) {
+      if (body.email !== null && (typeof body.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email.trim()) || body.email.length > 254)) {
         throw new BadRequestException('INVALID_EMAIL');
-      } else {
-        updateData.email = body.email.trim().toLowerCase();
       }
+      updateData.email = body.email === null ? null : body.email.trim().toLowerCase();
     }
 
     if (Object.keys(updateData).length === 0) {

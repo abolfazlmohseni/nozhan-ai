@@ -188,9 +188,6 @@ export class ServicesCatalogService {
         description: true,
         categoryId: true,
         billingType: true,
-        isRecurring: true,
-        billingPeriod: true,
-        customIntervalValue: true,
         price: true,
         currency: true,
         deliveryDays: true,
@@ -223,9 +220,6 @@ export class ServicesCatalogService {
       name: plan.name,
       categoryId: plan.categoryId,
       billingType: plan.billingType,
-      isRecurring: plan.isRecurring,
-      billingPeriod: plan.billingPeriod,
-      customIntervalValue: plan.customIntervalValue,
       price: plan.price,
       currency: plan.currency,
       deliveryDays: plan.deliveryDays,
@@ -691,19 +685,6 @@ export class ServicesCatalogService {
   private planData(body: Record<string, unknown>, create: boolean) {
     const billingType = body.billingType;
     if (billingType !== undefined && (typeof billingType !== 'string' || !['FIXED', 'FROM', 'CUSTOM'].includes(billingType))) throw new BadRequestException('INVALID_BILLING_TYPE');
-    const validPeriods = ['WEEKLY', 'MONTHLY', 'BI_MONTHLY', 'QUARTERLY', 'SEMI_ANNUAL', 'ANNUAL', 'CUSTOM_DAYS', 'CUSTOM_MONTHS'];
-    const billingPeriod = body.billingPeriod;
-    if (billingPeriod !== undefined && billingPeriod !== null && (typeof billingPeriod !== 'string' || !validPeriods.includes(billingPeriod))) {
-      throw new BadRequestException('INVALID_BILLING_PERIOD');
-    }
-    const isRecurring = validateBoolean(body.isRecurring, 'isRecurring');
-    const customIntervalValue =
-      body.customIntervalValue === null
-        ? null
-        : validateInteger(body.customIntervalValue, 'customIntervalValue', 1, 3650);
-    if ((billingPeriod === 'CUSTOM_DAYS' || billingPeriod === 'CUSTOM_MONTHS') && !customIntervalValue) {
-      throw new BadRequestException('INVALID_CUSTOM_INTERVAL_VALUE');
-    }
     const currency = body.currency === undefined ? undefined : validateText(body.currency, 'currency', 10, true);
     if (currency && !/^[A-Z]{3,10}$/.test(currency)) throw new BadRequestException('INVALID_CURRENCY');
     const rawPrice = body.price === null ? null : validateInteger(body.price, 'price', 0, Number.MAX_SAFE_INTEGER);
@@ -714,9 +695,6 @@ export class ServicesCatalogService {
       name: validateText(body.name, 'name', 150, create),
       description: validateOptionalText(body.description, 'description', 500),
       billingType: billingType as ServicePlanBillingType | undefined,
-      isRecurring: isRecurring ?? (billingPeriod ? true : undefined),
-      billingPeriod: billingPeriod as string | null | undefined,
-      customIntervalValue,
       price,
       currency,
       deliveryDays: body.deliveryDays === null ? null : validateInteger(body.deliveryDays, 'deliveryDays', 0, 100_000),

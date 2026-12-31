@@ -23,14 +23,7 @@ export async function seedPermissions(tx: Prisma.TransactionClient) {
       if (existing.scope !== definition.scope || existing.audience !== definition.audience || existing.moduleKey !== definition.moduleKey || existing.isSensitive !== definition.isSensitive || existing.isDelegable !== definition.isDelegable) {
         throw new Error(`Permission policy mismatch: ${definition.code}`);
       }
-      const nextDesc = 'description' in definition ? definition.description : existing.description;
-      if (existing.name !== definition.name || existing.description !== nextDesc) {
-        await tx.permission.update({
-          where: { code: definition.code },
-          data: { name: definition.name, description: nextDesc },
-        });
-      }
-      continue; // Preserve disabled/deleted permissions while syncing localized labels.
+      continue; // Preserve disabled/deleted permissions and administrator edits.
     }
     await tx.permission.create({ data: { ...definition } });
     created++;

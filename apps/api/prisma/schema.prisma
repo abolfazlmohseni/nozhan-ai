@@ -88,15 +88,7 @@ model User {
   ticketTransfersPerformed TicketTransferLog[] @relation("TicketTransferActor")
   ticketRechargesRequested TicketQuotaRecharge[] @relation("TicketRechargeRequestedBy")
   memberDepartmentAccessGranted CompanyMemberDepartmentAccess[] @relation("MemberDeptAccessGrantedBy")
-  budgetProposalsCreated ProjectBudgetProposal[] @relation("BudgetProposalCreatedBy")
-  budgetProposalsDecided ProjectBudgetProposal[] @relation("BudgetProposalClientDecidedBy")
-  budgetProposalsCompleted ProjectBudgetProposal[] @relation("BudgetProposalCompletedBy")
   articlesAuthored Article[] @relation("ArticleAuthor")
-  commentsAuthored Comment[] @relation("CommentAuthor")
-  commentsModerated Comment[] @relation("CommentModerator")
-  commentSettingsUpdated CommentSettings[] @relation("CommentSettingsUpdatedBy")
-  commentReactions CommentReaction[]
-  commentReports CommentReport[]
 
   @@map("users")
 }
@@ -144,7 +136,6 @@ model Company {
   supportTickets SupportTicket[]
   ticketRecharges TicketQuotaRecharge[]
   memberDepartmentAccess CompanyMemberDepartmentAccess[]
-  budgetProposals ProjectBudgetProposal[]
 
   @@map("companies")
 }
@@ -402,7 +393,6 @@ model Project {
   tasks ProjectTask[]
   supportTickets SupportTicket[]
   ticketRecharges TicketQuotaRecharge[]
-  budgetProposals ProjectBudgetProposal[]
 
   @@unique([id, companyId])
   @@unique([companyId, code])
@@ -892,9 +882,6 @@ model ServicePlan {
   name          String                  @db.VarChar(150)
   description   String?                 @db.VarChar(500)
   billingType   ServicePlanBillingType  @default(FIXED)
-  isRecurring   Boolean                 @default(false)
-  billingPeriod BillingPeriod?
-  customIntervalValue Int?
   price         BigInt?
   currency      String                  @default("IRR") @db.VarChar(10)
   deliveryDays  Int?
@@ -1215,33 +1202,10 @@ enum ExpenseCategory {
 }
 
 enum BillingPeriod {
-  WEEKLY
   MONTHLY
-  BI_MONTHLY
   QUARTERLY
   SEMI_ANNUAL
   ANNUAL
-  CUSTOM_DAYS
-  CUSTOM_MONTHS
-}
-
-enum BudgetProposalCategory {
-  REPORTAGE
-  BACKLINK
-  AD_CAMPAIGN
-  PLUGIN_OR_THEME
-  CONTENT_PRODUCTION
-  CUSTOM_ADDON
-}
-
-enum BudgetProposalStatus {
-  DRAFT
-  AWAITING_CLIENT_APPROVAL
-  APPROVED_AWAITING_PAYMENT
-  PAID_IN_PROGRESS
-  COMPLETED
-  REJECTED
-  CANCELLED
 }
 
 enum SubscriptionStatus {
@@ -1296,7 +1260,6 @@ model Invoice {
   revisionRequest ProjectRevisionRequest?
   customPackage CustomPackage?
   ticketQuotaRecharge TicketQuotaRecharge?
-  budgetProposal ProjectBudgetProposal?
 
   @@unique([subscriptionId, billingPeriodKey])
   @@index([companyId, status, createdAt])
@@ -1393,7 +1356,6 @@ model ServiceSubscription {
   servicePlanId      String?            @db.Uuid
   title              String             @db.VarChar(200)
   billingPeriod      BillingPeriod
-  customIntervalValue Int?
   price              BigInt
   currency           String             @default("IRR") @db.VarChar(10)
   graceDays          Int                @default(7)
@@ -1418,47 +1380,6 @@ model ServiceSubscription {
   @@index([companyId, status])
   @@index([currentPeriodEnd, status])
   @@map("service_subscriptions")
-}
-
-model ProjectBudgetProposal {
-  id                          String                 @id @default(uuid()) @db.Uuid
-  proposalNo                  String                 @unique @db.VarChar(40)
-  companyId                   String                 @db.Uuid
-  projectId                   String                 @db.Uuid
-  invoiceId                   String?                @unique @db.Uuid
-  category                    BudgetProposalCategory @default(REPORTAGE)
-  title                       String                 @db.VarChar(200)
-  summary                     String?                @db.Text
-  items                       Json                   @default("[]")
-  attachmentAssetIds          Json                   @default("[]")
-  subtotalAmount              BigInt
-  taxRateBps                  Int                    @default(0)
-  taxAmount                   BigInt                 @default(0)
-  totalAmount                 BigInt
-  currency                    String                 @default("IRR") @db.VarChar(10)
-  status                      BudgetProposalStatus   @default(AWAITING_CLIENT_APPROVAL)
-  createdById                 String                 @db.Uuid
-  clientDecidedById           String?                @db.Uuid
-  clientDecidedAt             DateTime?              @db.Timestamptz(3)
-  clientNote                  String?                @db.VarChar(1000)
-  executionReportText         String?                @db.Text
-  executionLinks              Json                   @default("[]")
-  executionAttachmentAssetIds Json                   @default("[]")
-  completedById               String?                @db.Uuid
-  completedAt                 DateTime?              @db.Timestamptz(3)
-  createdAt                   DateTime               @default(now()) @db.Timestamptz(3)
-  updatedAt                   DateTime               @updatedAt @db.Timestamptz(3)
-
-  company         Company  @relation(fields: [companyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  project         Project  @relation(fields: [projectId, companyId], references: [id, companyId], onDelete: Restrict, onUpdate: Restrict)
-  invoice         Invoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  createdBy       User     @relation("BudgetProposalCreatedBy", fields: [createdById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  clientDecidedBy User?    @relation("BudgetProposalClientDecidedBy", fields: [clientDecidedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  completedBy     User?    @relation("BudgetProposalCompletedBy", fields: [completedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@index([projectId, companyId, status, createdAt])
-  @@index([companyId, status, createdAt])
-  @@map("project_budget_proposals")
 }
 
 // ---------------------------------------------------------------------------
@@ -2748,128 +2669,4 @@ model Article {
   @@index([status, deletedAt, publishedAt])
   @@index([categoryId, status, deletedAt])
   @@map("articles")
-}
-
-// ---------------------------------------------------------------------------
-// Polymorphic Multi-Level Comments Module (Articles, Services, Portfolio, etc.)
-// ---------------------------------------------------------------------------
-
-enum CommentTargetType {
-  ARTICLE
-  SERVICE
-  PORTFOLIO
-  TUTORIAL
-  CUSTOM
-}
-
-enum CommentStatus {
-  PENDING
-  APPROVED
-  REJECTED
-  SPAM
-  HIDDEN
-}
-
-enum CommentReactionType {
-  LIKE
-  DISLIKE
-}
-
-model CommentSettings {
-  id                       String   @id @default(uuid()) @db.Uuid
-  scopeKey                 String   @unique @db.VarChar(40)
-  commentsEnabled          Boolean  @default(true)
-  requireApproval          Boolean  @default(true)
-  autoApproveVerifiedUsers Boolean  @default(false)
-  allowGuestComments       Boolean  @default(true)
-  allowRatings             Boolean  @default(true)
-  maxNestingDepth          Int      @default(5)
-  maxBodyLength            Int      @default(2000)
-  maxLinksAllowed          Int      @default(2)
-  editWindowMinutes        Int      @default(15)
-  blockedWords             Json     @default("[]")
-  updatedById              String?  @db.Uuid
-  createdAt                DateTime @default(now()) @db.Timestamptz(3)
-  updatedAt                DateTime @updatedAt @db.Timestamptz(3)
-
-  updatedBy User? @relation("CommentSettingsUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-
-  @@map("comment_settings")
-}
-
-model Comment {
-  id              String            @id @default(uuid()) @db.Uuid
-  targetType      CommentTargetType
-  targetId        String            @db.VarChar(160)
-  parentId        String?           @db.Uuid
-  rootId          String?           @db.Uuid
-  depth           Int               @default(0)
-  authorUserId    String?           @db.Uuid
-  guestName       String?           @db.VarChar(120)
-  guestEmail      String?           @db.VarChar(254)
-  body            String            @db.Text
-  rating          Int?
-  status          CommentStatus     @default(PENDING)
-  isPinned        Boolean           @default(false)
-  isOfficialReply Boolean           @default(false)
-  likesCount      Int               @default(0)
-  dislikesCount   Int               @default(0)
-  reportsCount    Int               @default(0)
-  authorIp        String?           @db.VarChar(64)
-  userAgent       String?           @db.VarChar(512)
-  moderatedById   String?           @db.Uuid
-  moderatedAt     DateTime?         @db.Timestamptz(3)
-  moderationNote  String?           @db.VarChar(500)
-  editedAt        DateTime?         @db.Timestamptz(3)
-  deletedAt       DateTime?         @db.Timestamptz(3)
-  createdAt       DateTime          @default(now()) @db.Timestamptz(3)
-  updatedAt       DateTime          @updatedAt @db.Timestamptz(3)
-
-  parent      Comment?          @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  replies     Comment[]         @relation("CommentReplies")
-  author      User?             @relation("CommentAuthor", fields: [authorUserId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  moderatedBy User?             @relation("CommentModerator", fields: [moderatedById], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  reactions   CommentReaction[]
-  reports     CommentReport[]
-
-  @@index([targetType, targetId, status, deletedAt, isPinned, createdAt])
-  @@index([rootId, status, deletedAt, createdAt])
-  @@index([parentId])
-  @@index([status, reportsCount, createdAt])
-  @@index([authorUserId, createdAt])
-  @@map("comments")
-}
-
-model CommentReaction {
-  id        String              @id @default(uuid()) @db.Uuid
-  commentId String              @db.Uuid
-  userId    String?             @db.Uuid
-  voterKey  String              @db.VarChar(128)
-  type      CommentReactionType
-  createdAt DateTime            @default(now()) @db.Timestamptz(3)
-  updatedAt DateTime            @updatedAt @db.Timestamptz(3)
-
-  comment Comment @relation(fields: [commentId], references: [id], onDelete: Cascade, onUpdate: Restrict)
-  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull, onUpdate: Restrict)
-
-  @@unique([commentId, voterKey])
-  @@index([commentId, type])
-  @@map("comment_reactions")
-}
-
-model CommentReport {
-  id             String   @id @default(uuid()) @db.Uuid
-  commentId      String   @db.Uuid
-  reporterUserId String?  @db.Uuid
-  reporterKey    String   @db.VarChar(128)
-  reason         String   @db.VarChar(500)
-  reporterIp     String?  @db.VarChar(64)
-  createdAt      DateTime @default(now()) @db.Timestamptz(3)
-
-  comment  Comment @relation(fields: [commentId], references: [id], onDelete: Cascade, onUpdate: Restrict)
-  reporter User?   @relation(fields: [reporterUserId], references: [id], onDelete: SetNull, onUpdate: Restrict)
-
-  @@unique([commentId, reporterKey])
-  @@index([commentId, createdAt])
-  @@map("comment_reports")
 }
